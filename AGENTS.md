@@ -30,6 +30,9 @@ node tools/check.mjs --browser --rebuild          # 文法・manifest・アイ�
 ## 共通のきまり
 
 - PR の作り方・マージの仕方は satou-aaaaa/shared-workflows の `routines/pr.md`、全体のきまりは `routines/common.md` に従う。
+- 全ゲームの共通部品 game-core（感想フォーム「感想・質問を送る」・SNS の「共有」・不具合の帯）は index.html の core:begin〜core:end に入っている。
+  中身は shared-workflows の `node scripts/sync-template.mjs --only=index.html <このフォルダ>`（Template sync が自動で PR を出す）が写し、build_pwa.mjs は前の index.html から受け継ぐだけ。写しを手で直さない。
+  見やすさ（文字の大きさ・画面の色）と記録の引っ越しは天秤の書のものを使う（共通部品の a11y・transfer.js は入れていない。shared-workflows の drift-allow.json に理由）。
 - CI の部品（CI失敗Issue・死活監視・Lighthouse・ブランチ片付け）は shared-workflows の共通部品を呼ぶ。
   リポジトリ側の .github/workflows には呼び出しと設定値だけを書く。
 - Claude 以外の AI・人が作業するときは、shared-workflows の `routines/tool-map.md`（道具の置き換え）と `routines/without-claude.md` を読む。

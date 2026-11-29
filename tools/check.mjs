@@ -94,6 +94,12 @@ const needIn = ["法律相談ではありません", "実施団体とは関係�
 const missIn = needIn.filter((w) => !inner.includes(w));
 if (missIn.length) ng("アプリ本体の「その他」の「このアプリについて（ご利用の前に）」が無いか、次の言葉が抜けている: " + missIn.join("・") + "（古い版の本体から作り直していないか確かめる）");
 else ok("アプリ本体の「その他」にも「このアプリについて（ご利用の前に）」の5行がある");
+// 3g. 全ゲームの共通部品 game-core（shared-workflows の template/core/core.js）が入り、下に「感想・質問を送る」「共有」があること。
+// 天秤の書は repos.txt で app になっていて、共通部品の配布とゲーム一覧から外れていた（2026-11-29 shared-workflows incidents/2026-11-29-tenbin-outside-game-parts.md）
+const foot = (html.match(/<p id="tenbin-foot"[\s\S]*?<\/p>/) || [""])[0];
+if (!/<!-- core:begin[\s\S]*window\.Core = \{[\s\S]*?<!-- core:end -->/.test(html)) ng("共通部品 game-core の写しが無いか空（shared-workflows で node scripts/sync-template.mjs --only=index.html <tenbin のフォルダ> を回して写す）");
+else if (!/<a href="#" data-feedback="fun"[^>]*>感想・質問を送る<\/a>/.test(foot) || !/<a href="#" data-share\b[^>]*>共有<\/a>/.test(foot)) ng("下に「感想・質問を送る」（data-feedback）か「共有」（data-share）が無い（全ゲーム共通の入口）");
+else ok("共通部品 game-core があり、下に「感想・質問を送る」「共有」がある");
 // 3e. 外枠は一つだけ。Artifact の写しの外枠ごと入れると、二つ目の <!doctype> や </body></html> が中に入る
 const docs = (html.match(/<!doctype/gi) || []).length, ends = (html.match(/<\/body>/gi) || []).length;
 if (docs !== 1 || ends > 1) ng(`index.html に <!doctype> が ${docs} 個、</body> が ${ends} 個ある（Artifact の写しの外枠が中に入っている）`);
@@ -495,6 +501,27 @@ if (process.argv.includes("--browser")) {
       if (sel.includes("shoshi")) { if (r.open) bad.push("司法書士: 模試を受ける前なのに未受験の表が出たまま"); if (!r.msg) bad.push("司法書士: 「受けると判定が出ます」が見えない"); }
     }
     if (bad.length) ng(`試験の対策の画面: ${bad.join(" / ")}`); else ok("試験の対策の画面で分野は2列、模試を受ける前の合否の表はしまってある");
+    await page.close();
+  }
+  // 全ゲーム共通の入口（2026-11-29）：「感想・質問を送る」は共通の Googleフォームを天秤の書の名前つきで開き、「共有」は共有の窓（X・LINE・コピー）を開く
+  {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    page.on("pageerror", (e) => errors.push(`感想と共有の入口: ${e.message}`));
+    await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+    await page.route(/docs\.google\.com/, (r) => r.abort());
+    page.on("dialog", (d) => d.dismiss());
+    const bad = [];
+    await page.goto(url, { waitUntil: "load" });
+    const fb = page.locator('#tenbin-foot a[data-feedback]');
+    const box = await fb.boundingBox(); if (!box || Math.round(box.height) < 44) bad.push(`「感想・質問を送る」の押せる高さが44px未満（${box && box.height}）`);
+    const [pop] = await Promise.all([page.waitForEvent("popup", { timeout: 5000 }).catch(() => null), fb.click()]);
+    const href = await fb.getAttribute("href");
+    if (!href || !href.startsWith("https://docs.google.com/forms/") || !decodeURIComponent(href).includes("天秤の書")) bad.push(`「感想・質問を送る」が共通のフォームを天秤の書の名前で開かない（${href}）`);
+    if (pop) await pop.close();
+    await page.locator('#tenbin-foot a[data-share]').click();
+    const sh = await page.evaluate(() => { const d = [...document.querySelectorAll("dialog[open]")].pop(); return d ? { x: !!d.querySelector('a[href^="https://x.com/intent/tweet"]'), line: !!d.querySelector('a[href^="https://line.me/R/share"]') } : null; });
+    if (!sh || !sh.x || !sh.line) bad.push("「共有」で X・LINE のある共有の窓が開かない");
+    if (bad.length) ng(`感想と共有の入口: ${bad.join(" / ")}`); else ok("「感想・質問を送る」は共通のフォームを天秤の書の名前で開き、「共有」は X・LINE の窓を開く");
     await page.close();
   }
   // 分野の画面の論文の一覧を短くする（2026-11-11）：8問を越えたら最初の6問と復習・書きかけだけ見せ、「残り〇問も見る」で全部出す。
@@ -1191,7 +1218,7 @@ if (process.argv.includes("--rebuild") && swVer) {
       else ng(`作り直した ${f} が今のものと違う。生成物を手で直さず、node tools/build_pwa.mjs <元のHTML> . で作り直す`);
     }
     // 本体（claude.ai 版の単体HTML）からも作れるか。本体だけを取り出したファイルから作り直し、同じ index.html になるか確かめる
-    const html = readFileSync("index.html", "utf8"), a = html.indexOf("</head><body>\n"), z = html.lastIndexOf('\n<p style="text-align:center;margin:16px 0 24px;font:13px system-ui,sans-serif"><a href="changes.html"');
+    const html = readFileSync("index.html", "utf8"), a = html.indexOf("</head><body>\n"), z = html.lastIndexOf('\n<p id="tenbin-foot" style="text-align:center;margin:16px 0 24px;font:13px system-ui,sans-serif">');
     if (a < 0 || z < a) ng("index.html から本体を取り出せない（check.mjs の境目を build_pwa.mjs に合わせる）");
     else {
       const src = join(out, "app.html"), out2 = join(out, "from-app");
