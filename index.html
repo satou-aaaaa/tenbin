@@ -18,7 +18,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="天秤の書">
 <style>*,*::before,*::after{box-sizing:border-box}html,body{margin:0;padding:0}body{background:#14302a}[hidden]{display:none!important}#tenbin-foot>a{display:inline-flex;align-items:center;min-height:44px;padding:0 6px}</style>
-<script>window.TENBIN_PWA = true; window.TENBIN_VER = "202611291549";</script>
+<script>window.TENBIN_PWA = true; window.TENBIN_VER = "202611291601";</script>
 <!-- core:begin（template/core/core.js の写し。ここでは直さない。node scripts/sync-template.mjs で写す） -->
 <script id="game-core">
 // ゲームの共通部品 game-core。ひな形: satou-aaaaa/shared-workflows の template/core/core.js。
@@ -8788,6 +8788,11 @@ const $app = document.getElementById("app");
 // 各画面の見出しの左に「目次」ボタンを置く（下の「目次にもどる」「やめる」と同じ動き）
 new MutationObserver(() => {
   const head = $app.querySelector(":scope > .chapter-head"), back = $app.querySelector("#quit, #home");
+  // 下に「もどる」が無い画面（事件の途中・論文の答え合わせ）にも、上の「‹ 目次」を置いて出口をそろえる（2026-11-29 点検の案 C）
+  if (head && !back && !head.querySelector(".topback") && $app.querySelector(":scope > .steps, section.cmp")) {
+    const b = document.createElement("button"); b.className = "topback"; b.textContent = "‹ 目次"; b.setAttribute("aria-label", "目次にもどる");
+    b.onclick = () => showOffice(); head.prepend(b); return;
+  }
   if (!head || !back || head.querySelector(".topback")) return;
   const b = document.createElement("button"); b.className = "topback"; b.textContent = "‹ 目次"; b.setAttribute("aria-label", back.textContent.trim());
   b.onclick = () => back.click(); head.prepend(b);
@@ -9233,7 +9238,7 @@ function startWrite(id) {
   const hintSets = big ? [p.secs.map(s => s.h), p.secs.flatMap(s => s.k)] : [[p.p], p.k];
   $app.innerHTML = `<div class="chapter-head">${big ? "★ 大問" : "依頼"}「${esc(p.title)}」</div>
     <section class="win facts">
-      <div class="qhead"><span class="tag">依頼</span><span class="tag" style="border-color:var(--muted);color:var(--muted)">${esc(p.kamoku)}</span><span class="qcount">${esc(p.label)}</span></div>
+      <div class="qhead"><span class="tag">${esc(p.kamoku)}</span><span class="qcount">${esc(p.label)}</span></div>
       <h4 class="ph">【事例】</h4>
       ${p.story.map(t => `<p class="quote">${esc(t)}</p>`).join("")}
       ${p.facts ? `<ul class="memo">${shuffle(p.facts).map(f => `<li>${esc(f.fact)}</li>`).join("")}</ul>` : ""}
@@ -9892,18 +9897,18 @@ function writeCompare(id, meta = { time: null, hints: 0 }) {
   const mineHTML = t => t.trim() ? esc(t) : `<span class="note">（未記入）</span>`;
   const modelText = big ? p.secs.map(s => s.text).join("\n") : p.m.join("");
   $app.innerHTML = `<div class="chapter-head">${big ? "★ 大問" : "依頼"}「${esc(p.title)}」</div>
-    <p class="note cmpwide">「AIに添削・採点してもらう」をおすと、AIが添削して観点ごとにチェックを入れます。自分で採点するときは、あなたの答案と模範答案を見比べて、できている観点にチェックを入れましょう。模範答案は一例です。言い回しがちがっても、観点がそろっていればチェックして構いません。</p>
+    <p class="note cmpwide">模範答案と見比べて、できている観点にチェックを入れましょう。模範答案は一例です。言い回しがちがっても、観点がそろっていればチェックして構いません。AIに採点してもらうこともできます（下の「AIの添削・採点」）。</p>
     ${big
       ? `<section class="win cmp"><div class="qhead"><span class="tag">あなたの答案</span><span class="qcount tnum">${mine[0].length}字</span></div><div class="mine">${mineHTML(mine[0])}</div></section>
     ${p.secs.map((s, i) => `<section class="win cmp">
       <div class="qhead"><span class="tag">論点${i + 1}</span><span class="note" style="margin:0">${esc(s.h)}</span></div>
-      <details class="modeld"${wideNow() ? " open" : ""}><summary>模範答案を見る</summary><div class="model">${esc(s.text)}</div></details>
+      <details class="modeld" open><summary>模範答案</summary><div class="model">${esc(s.text)}</div></details>
       ${checkHTML(checks[i])}
     </section>`).join("")}`
       : WPARTS.map(([t], i) => `<section class="win cmp">
       <div class="qhead"><span class="tag">${i + 1}. ${t}</span></div>
       <div class="pair"><div><h4>あなたの答案</h4><div class="mine">${mineHTML(mine[i])}</div></div>
-      <details class="modeld"${wideNow() ? " open" : ""}><summary>模範答案を見る</summary><div class="model">${esc(p.m[i])}</div></details></div>
+      <details class="modeld" open><summary>模範答案</summary><div class="model">${esc(p.m[i])}</div></details></div>
       ${checkHTML(checks[i])}
     </section>`).join("")}
     ${kaisetsuHTML(p.id)}
@@ -10235,6 +10240,9 @@ function startDrill() {
   const deck = [...due, ...unseen, ...learned].slice(0, 10);
   drillQ({ deck, i: 0, right: 0, retry: [] });
 }
+// 事件の論点の問題は、ドリルでは事件の話から切り離されて「最高裁の結論は？」だけになる。事件名と事件メモを添える（2026-11-29 点検の案 D）
+const drillCtx = q => { const m = /^(.+)-q\d+$/.exec(q.id || ""), c = m && CASES.find(x => x.id === m[1]); if (!c) return "";
+  return `<details class="win drctx"><summary>${esc(c.label)}「${esc(c.title)}」の事件メモ</summary><ul class="memo">${c.facts.map(f => `<li>${esc(f.fact)}</li>`).join("")}</ul></details>`; };
 function drillQ(d) {
   if (d.i >= d.deck.length) return drillEnd(d);
   const orig = d.deck[d.i], q = viewQ(orig);
@@ -10242,6 +10250,7 @@ function drillQ(d) {
   $app.innerHTML = `
     <div class="chapter-head">今日の復習ドリル</div>
     <div class="dprog" aria-hidden="true"><i style="width:${Math.min(100, d.i / d.deck.length * 100)}%"></i></div>
+    ${drillCtx(orig)}
     <section class="win">${questionHTML(q, [TAGS[q.t], q.field], isRetry ? "もう一度" : `${d.i + 1}/${Math.min(10, d.deck.length)}`)}</section>
     <section class="win msg" id="msg" hidden></section>
     <div class="row"><button id="quit">やめる</button></div>`;
@@ -28591,12 +28600,13 @@ const agItem = (el, ptsSel) => { const t = el.textContent.replace(/\s+/g, " ").t
 // 論文演習（司法試験・予備の実務基礎・労働法）：これまでの「Claudeの添削」を、観点ごとの採点まで自動で入れる形にする
 bindAI = function (p, mine, checks, boxes) {
   const sec = document.getElementById("ai"); if (!sec) return;
-  const lead = $app.querySelector(".cmpwide"); if (lead) lead.after(sec);  // 答え合わせの画面のいちばん上に出す
+  // 自分の答案と模範答案の見比べを先に、AIの添削はその下（解説の上）に出す（2026-11-29 satou の点検で選んだ案 B。前は画面のいちばん上で、見比べが1画面ほど下に押し出されていた）
+  const last = [...$app.querySelectorAll("section.cmp")].pop(); if (last) last.after(sec);
   const items = checks.flat().map(label => ({ label, pts: 0 }));
   const grade = document.getElementById("grade");
   agMount(sec, {
     key: "ron:" + p.id + "\n" + mine.join("\n"),
-    intro: "ボタンをおすと、AIが答案を読んで点数をつけ、良い点と直すとよい点を教えてくれます。",
+    intro: "自分で採点する代わりに、AIが観点ごとにチェックを入れ、良い点と直すとよい点を教えます。",
     prompt: () => aiPrompt(p, mine, checks),
     items,
     apply: v => { let n = 0; boxes.forEach((b, i) => { if (b.disabled) return; b.checked = v[i]; b.dispatchEvent(new Event("change")); n++; }); return n > 0; },

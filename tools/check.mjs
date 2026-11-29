@@ -317,6 +317,12 @@ if (process.argv.includes("--browser")) {
           free: shown.length, closed: [...a.querySelectorAll(".agFreeMore, .agChatBox, .agApiBox")].every((d) => !d.open),
           small: (a.querySelectorAll("details").forEach((d) => d.open = true), [...a.querySelectorAll("button, summary")].filter((e) => e.getClientRects().length && e.getBoundingClientRect().height < 43.5).map((e) => e.textContent.trim().slice(0, 12))) };
       });
+      // 論文の答え合わせは、自分の答案と模範答案の見比べが先、AIの添削はその下（解説の上）。模範答案はスマホでも最初から開いておく（2026-11-29 案 B）
+      const ord = await page.evaluate(() => { const ai = document.getElementById("ai"), cmps = [...$app.querySelectorAll("section.cmp")], k = $app.querySelector(".kaisetsu"), F = Node.DOCUMENT_POSITION_FOLLOWING;
+        return { after: !!(ai && cmps.length && (cmps.at(-1).compareDocumentPosition(ai) & F)), beforeK: !k || !!(ai.compareDocumentPosition(k) & F),
+          closed: [...$app.querySelectorAll("details.modeld")].filter((d) => !d.open).length }; });
+      if (ord.after && ord.beforeK && !ord.closed) ok("論文の答え合わせは、見比べ→AIの添削→解説の順で、模範答案は最初から開いている");
+      else ng(`論文の答え合わせの並び（見比べのあとにAI:${ord.after}・解説の前:${ord.beforeK}・閉じた模範答案:${ord.closed}）`);
       // 参考判例の引用（判例名・裁判所・日付・事件番号・掲載誌）の途中にボタンを入れない（2026-11-29「カードで学ぶ」が判例名と裁判所のあいだに入り、引用が2つに切れていた）
       const cut = await page.evaluate(async () => { for (const p of probs().filter((x) => !x.big)) { S.drafts[p.id] = S.drafts[p.id] || ["a", "b", "c", "d"]; writeCompare(p.id); await new Promise((r) => setTimeout(r, 0)); if (document.querySelector("#app ul.cites .hrbtn")) break; } return [...document.querySelectorAll("#app ul.cites > li")].filter((li) => { const k = [...li.childNodes]; const i = k.findIndex((n) => n.nodeName === "BUTTON"); return i >= 0 && k.slice(i + 1).some((n) => n.nodeName !== "BUTTON" && (n.textContent || "").trim()); }).length + (document.querySelector("#app ul.cites .hrbtn") ? 0 : 1000); });
       if (cut >= 1000) ng("参考判例に「カードで学ぶ」が付いた論文が見つからない（検査が空回りする）"); else if (cut) ng(`参考判例の引用の途中にボタンがある（${cut}件）。ボタンは引用の後ろに置く`); else ok("参考判例のボタンは引用の後ろにある");
@@ -377,6 +383,32 @@ if (process.argv.includes("--browser")) {
     }
     if (!keys.length) ng("択一の答え合わせ: 試験（XM_CONF）が見つからない");
     else if (bad.length) ng(`択一の答え合わせ: ${bad.join(" / ")}`); else ok(`択一の答え合わせ（${keys.length}試験）は、結果→選択肢ごとの正誤と理由→ポイントの順で、選択肢の文は1回だけ・解説と条文は畳んである`);
+    await page.close();
+  }
+  // 出口と見出しをそろえる（2026-11-29 点検の案 C・D）：事件の途中・論文の答え合わせにも上の「‹ 目次」、論文の画面で見出しの「依頼」を札でくり返さない、
+  // ドリルに出る事件の論点の問題には事件名と事件メモ
+  {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    page.on("pageerror", (e) => errors.push(`出口と見出し: ${e.message}`));
+    await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+    await page.goto(url, { waitUntil: "load" }); await page.waitForTimeout(1500);
+    const r = await page.evaluate(async () => {
+      if (typeof CASES === "undefined" || typeof issue !== "function") return null;
+      const tick = () => new Promise((res) => setTimeout(res, 0)), bad = [], top = () => !!$app.querySelector(":scope > .chapter-head .topback");
+      const c = CASES[0]; issue({ c, score: 0, total: 9, missed: [], order: c.facts.map((f, i) => i) }, 0); await tick();
+      if (!top()) bad.push("事件の論点の画面に「‹ 目次」が無い");
+      const p = probs().find((x) => !x.big); S.drafts[p.id] = ["a", "b", "c", "d"]; writeCompare(p.id); await tick();
+      if (!top()) bad.push("論文の答え合わせに「‹ 目次」が無い");
+      startWrite(p.id); await tick();
+      const head = ($app.querySelector(":scope > .chapter-head") || {}).textContent || "", tags = [...$app.querySelectorAll(".facts .qhead .tag")].map((t) => t.textContent.trim());
+      const dup = tags.filter((t) => t.length >= 2 && head.includes(t)); if (dup.length) bad.push(`論文の画面で見出しと同じ札: ${dup.join("・")}`);
+      const q = Object.values(BANK).find((x) => /-q\d+$/.test(x.id)); drillQ({ deck: [q], i: 0, right: 0, retry: [] }); await tick();
+      const cs = CASES.find((x) => q.id.startsWith(x.id + "-q")), sum = ($app.querySelector(".drctx > summary") || {}).textContent || "";
+      if (!cs || !sum.includes(cs.title)) bad.push(`ドリルの事件の問題に事件名が無い（${q.id}）`);
+      showOffice(); return bad;
+    });
+    if (r === null) ok("事件の問題が無いので出口と見出しは確かめない");
+    else if (r.length) ng(`出口と見出し: ${r.join(" / ")}`); else ok("事件の途中・論文の答え合わせにも「‹ 目次」があり、論文の札は見出しをくり返さず、ドリルの事件の問題には事件名が出る");
     await page.close();
   }
   // どの画面でも右上の「⚙ 設定」から文字の大きさ・画面の色を変えられる（2026-11-07 satou「ホーム画面からでないと設定を変更できない」）
