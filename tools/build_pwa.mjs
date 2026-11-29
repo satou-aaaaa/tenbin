@@ -125,7 +125,7 @@ const head = `<!doctype html>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="天秤の書">
-<style>*,*::before,*::after{box-sizing:border-box}html,body{margin:0;padding:0}body{background:#14302a}[hidden]{display:none!important}#tenbin-foot>a{display:inline-flex;align-items:center;min-height:44px;padding:0 6px}</style>
+<style>*,*::before,*::after{box-sizing:border-box}html,body{margin:0;padding:0}body{background:#14302a}[hidden]{display:none!important}#tenbin-foot>a{display:inline-flex;align-items:center;min-height:44px;padding:0 6px}body:has(#app>*) #tenbin-about{display:none}</style>
 <script>window.TENBIN_PWA = true; window.TENBIN_VER = "${VER}";</script>
 ${coreBlock}
 </head><body>

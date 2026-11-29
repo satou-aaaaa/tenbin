@@ -17,8 +17,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="天秤の書">
-<style>*,*::before,*::after{box-sizing:border-box}html,body{margin:0;padding:0}body{background:#14302a}[hidden]{display:none!important}#tenbin-foot>a{display:inline-flex;align-items:center;min-height:44px;padding:0 6px}</style>
-<script>window.TENBIN_PWA = true; window.TENBIN_VER = "202611291542";</script>
+<style>*,*::before,*::after{box-sizing:border-box}html,body{margin:0;padding:0}body{background:#14302a}[hidden]{display:none!important}#tenbin-foot>a{display:inline-flex;align-items:center;min-height:44px;padding:0 6px}body:has(#app>*) #tenbin-about{display:none}</style>
+<script>window.TENBIN_PWA = true; window.TENBIN_VER = "202611291624";</script>
 <!-- core:begin（template/core/core.js の写し。ここでは直さない。node scripts/sync-template.mjs で写す） -->
 <script id="game-core">
 // ゲームの共通部品 game-core。ひな形: satou-aaaaa/shared-workflows の template/core/core.js。
@@ -1195,6 +1195,7 @@ html body header.title > .uxwSetBtn { top: 0; transform: none; }
 #uxwSet .uxg > span { font-size: 14px; color: var(--muted); }
 #uxwSet .uxg > div { display: flex; gap: 8px; }
 #uxwSet .uxg button { flex: 1; min-height: 44px; white-space: nowrap; padding-inline: 8px; }
+#uxwSet .uxg button.uxgo { white-space: normal; text-align: left; }
 #uxwSet .uxg button[aria-pressed="true"] { background: var(--gold); color: var(--deep); border-color: var(--gold); font-weight: 700; }
 #uxwSet .uxclose { width: 100%; min-height: 44px; }
 /* 第7回：長い説明の残りをしまう */
@@ -1389,9 +1390,11 @@ html body .wlist > button.uxwAll { grid-column: 1 / -1; justify-content: center;
     d.innerHTML = '<h2 id="uxwSetH">設定</h2>' + OPTS.map(([k, t, vs]) => '<div class="uxg" role="group" aria-label="' + t + '"><span>' + t + '</span><div>' +
       vs.map(([v, l]) => '<button type="button" data-' + k + '="' + v + '">' + l + '</button>').join("") + '</div></div>').join("") +
       '<div class="uxg uxgEx" role="group" aria-label="いま勉強している試験"><span>いま勉強している試験</span><small>ホームの「今日の学習」の最初に出ます</small><div class="uxwExams"></div></div>' +
+      '<div class="uxg" role="group" aria-label="記録"><span>記録</span><small>別の端末へ移す・控えを取る・ホーム画面に置く</small><div><button type="button" class="uxgo">記録の引っ越し・ホーム画面に追加 ▶</button></div></div>' +
       '<button type="button" class="uxclose">閉じる</button>';
-    d.querySelectorAll(".uxg button").forEach(b => b.onclick = () => { const k = "fs" in b.dataset ? "fs" : "th"; set(k, b.dataset[k]); });
+    d.querySelectorAll(".uxg button:not(.uxgo)").forEach(b => b.onclick = () => { const k = "fs" in b.dataset ? "fs" : "th"; set(k, b.dataset[k]); });
     d.querySelector(".uxclose").onclick = () => d.close();
+    d.querySelector(".uxgo").onclick = () => { d.close(); if (typeof window.showHikkoshi === "function") window.showHikkoshi(); };
     d.addEventListener("close", () => { if (d.dataset.changed && document.querySelector("#app > header.title") && typeof showOffice === "function") showOffice(); });  // ホームで試験を変えたら並びを作り直す
     d.addEventListener("click", e => { if (e.target === d) d.close(); });  // 外側（暗い所）を押しても閉じる
     document.body.appendChild(d); return d;
@@ -1403,7 +1406,7 @@ html body .wlist > button.uxwAll { grid-column: 1 / -1; justify-content: center;
     ex.forEach(([k, t]) => { const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.setAttribute("aria-pressed", String(k === cur));
       b.onclick = () => { window.__uxwPick(k); box.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); d.dataset.changed = "1"; }; box.appendChild(b); });
   }
-  function open() { const d = dlg(); exams(d); d.dataset.changed = ""; d.querySelectorAll(".uxg button").forEach(b => { const k = "fs" in b.dataset ? "fs" : "th"; b.setAttribute("aria-pressed", String(b.dataset[k] === cur(k))); }); d.showModal(); }
+  function open() { const d = dlg(); exams(d); d.dataset.changed = ""; d.querySelectorAll(".uxg button[data-fs], .uxg button[data-th]").forEach(b => { const k = "fs" in b.dataset ? "fs" : "th"; b.setAttribute("aria-pressed", String(b.dataset[k] === cur(k))); }); d.showModal(); }
   function add() {
     const a = document.getElementById("app"); if (!a) return;
     const host = a.querySelector(":scope > .chapter-head, :scope > header.title"); if (!host || host.querySelector(".uxwSetBtn")) return;
@@ -26720,6 +26723,9 @@ function showSearch() {
       <div class="sebox"><input type="search" id="seQ" enterkeyhint="search" autocomplete="off" placeholder="例：表現の自由、177条、正当防衛" value="${esc(seLast)}"><button type="submit" class="btn-gold">探す</button></div>
       <p class="note">言葉を空白で区切ると、全部を含むものを探します（例：「民法 錯誤」）。</p></form>
     <div id="seOut" aria-live="polite"></div>
+    <details class="win"><summary>参考にした判例の一覧（${CITES.length}件）</summary>
+      <p class="note">このアプリで参考にした判例です。事件番号と掲載誌は、裁判所ウェブサイトの裁判例検索で確認しました（※印のものを除く）。</p>
+      <ul class="cites">${CITES.map(citeHTML).join("")}</ul></details>
     <div class="row"><button class="btn-gold" id="home">目次にもどる</button></div>`;
   document.getElementById("home").onclick = showOffice;
   const inp = document.getElementById("seQ");
@@ -26956,7 +26962,9 @@ function showRecord() {
       <li>答案を書いた論文の問題 <b class="tnum">${essays}</b> / ${probs().length}問</li>
       <li>覚えた規範カード <b class="tnum">${normsK}</b> / ${NORMS().length}枚</li>
       <li>読んだ教科書の単元 <b class="tnum">${tbN}</b>単元</li></ul></section>
-    <p class="note">記録はこの端末のブラウザにだけ保存されます。別の端末に移すときは、目次の「そのほか」→「ホーム画面に追加・記録の引っ越し」を使ってください。</p>
+    <details class="win"><summary>知識ドリルの分野別正答率</summary>${(m => `<div class="mastery" style="margin-top:8px">${FIELDS.map(f => { const [r, t] = m[f]; const pct = t ? Math.round(r / t * 100) : 0;
+          return `<div class="mrow"><span>${f}</span><span class="mbar" aria-hidden="true"><i style="width:${pct}%"></i></span><span class="tnum note" style="margin:0">${t ? `${pct}%（${t}回）` : "未学習"}</span></div>`; }).join("")}</div>`)(mastery())}</details>
+    <p class="note">記録はこの端末のブラウザにだけ保存されます。別の端末に移すときは、右上の「⚙ 設定」→「記録の引っ越し・ホーム画面に追加」を使ってください。</p>
     <div class="row"><button class="btn-gold" id="home">目次にもどる</button></div>`;
   document.getElementById("home").onclick = showOffice;
   // 目標を変えたら、その場で表示だけ直す（画面を作り直すと「戻る」の履歴がふえるため）
@@ -27237,7 +27245,7 @@ function showKonkyo(focus) {
     const d = document.createElement("div"); d.className = "kjbox"; d.hidden = true;
     d.innerHTML = ids.map(id => KONKYO.find(x => x.id === id)).map(x => `<p><b>${esc(x.title)}</b>${esc(x.why)}</p>
       <ul>${x.refs.map(r => `<li>${esc(r.a)} (${r.y}) <i>${esc(r.j)}</i> <a href="https://doi.org/${esc(r.doi)}" target="_blank" rel="noopener noreferrer">DOI</a> <span class="kjkind">${KONKYO_KIND[r.k][0]}</span></li>`).join("")}</ul>`).join("")
-      + (more ? `<button class="linkish kjall" data-kj="${ids[0]}">学び方の根拠（研究の一覧）を見る ▶</button>` : `<p class="note" style="margin:0">研究の一覧は、目次の「そのほか」→「このアプリについて」から開けます。</p>`);
+      + (more ? `<button class="linkish kjall" data-kj="${ids[0]}">学び方の根拠（研究の一覧）を見る ▶</button>` : `<p class="note" style="margin:0">研究の一覧は、目次の「このアプリについて」→「ご利用の前に」から開けます。</p>`);
     return d;
   };
   let n = 0;
@@ -27254,7 +27262,7 @@ function showKonkyo(focus) {
       }
     }
     // 「このアプリについて」の先頭に、一覧を開くボタン
-    const ab = [...$app.querySelectorAll("details.win > summary")].find(s => s.textContent.startsWith("このアプリについて"));
+    const ab = [...$app.querySelectorAll("details.win > summary")].find(s => /^(このアプリについて|ご利用の前に)/.test(s.textContent));
     const ul = ab && ab.parentElement.querySelector(":scope > ul");
     if (ul && !ul.querySelector(".kjall")) { const li = document.createElement("li"); li.className = "kjabout";
       li.innerHTML = `<b>学び方の根拠：</b>復習の間隔・解説の出し方などは学習の研究を参考にしています。<button class="linkish kjall" data-kj="">参考にした研究の一覧を見る ▶</button>`; ul.prepend(li); }
@@ -29246,28 +29254,46 @@ document.addEventListener("keydown", e => {
 // ・画面ごとに URL の # を付ける（#bunya など）。再読み込み・共有した URL でその画面が開く。共通部品 game-core の Core.screens と同じ # の付け方。
 //   「戻る」はこれまでどおり 7. の「通ってきた画面」の記録で戻す（# は replaceState で書き換えるだけで、履歴を増やさない）。
 const SCR_PART = {
-  bunya: { title: "分野で学ぶ", keep: () => [document.getElementById("bnLearn")] },
+  bunya: { title: "分野で学ぶ", keep: () => [document.getElementById("bnLearn"), $app.querySelector(":scope > details.others")] },
   shiken: { title: "試験の対策", keep: () => [$app.querySelector(":scope > .kmhead"), $app.querySelector(":scope > nav.exlist")] },
-  sonota: { title: "そのほか", keep: () => [$app.querySelector(":scope > details.others")] },
+  // 2026-11-29 satou「『そのほか』にいろいろ入りすぎ」→ 中身を名前どおりの行き先へ戻し、残りは「このアプリについて」にした（案A）。
+  // 根拠：Android「Settings」（設定はたまに変える好みだけ。アプリの情報・ヘルプ・感想は別の画面）・Material「Settings」（「その他」のようなあいまいな見出しは避ける）・NN/g「Category names suck」（中身が分かる名前に）。
+  // 新人研修 → 分野で学ぶ、分野別正答率 → 学習の記録、判例の一覧 → さがす、記録の引っ越し → ⚙ 設定（hikkoshi の画面）。# は前のリンクのため sonota のまま。
+  sonota: { title: "このアプリについて", keep: () => [$app.querySelector(":scope > details.others")] },
+  hikkoshi: { title: "記録の引っ越し・ホーム画面に追加", keep: () => [$app.querySelector(":scope > details.others")] },
 };
 let scrFull = null, scrBusy = false;
 function showBunya() { scrPart("bunya"); }
 function showShiken() { scrPart("shiken"); }
 function showSonota() { scrPart("sonota"); }
+function showHikkoshi() { scrPart("hikkoshi"); }
 function scrPart(id) {
   const s = SCR_PART[id];
   scrBusy = true; try { scrFull(); } finally { scrBusy = false; }
   const keep = s.keep().filter(Boolean);
   [...$app.children].forEach(n => { if (!keep.includes(n)) n.remove(); });
-  if (id === "sonota" && keep[0]) {  // 畳んだ「そのほか」を開いて並べる（畳むのは中の1段だけ。U12）
-    const d = keep[0], box = document.createElement("div"); box.className = "scrsonota";
-    [...d.children].forEach(n => { if (n.tagName !== "SUMMARY") box.appendChild(n); });
-    d.replaceWith(box);
-    box.querySelectorAll(":scope > details.training").forEach(t => t.classList.add("win"));
-    // 文字の大きさ・画面の色は右上の「⚙ 設定」だけで変える（2026-11-29 感想「『設定』と『そのほか』がバラバラ」）。
-    // 同じ設定が2か所にあると、どちらで変えるのか迷う（NN/g「Consistency and Standards」）。前の置き場で探す人のために一言だけ残す。
-    box.querySelectorAll(':scope > .fsw[aria-label="文字の大きさ"], :scope > .fsw[aria-label="画面の色"]').forEach(n => n.remove());
-    box.insertAdjacentHTML("afterbegin", '<p class="note scrsetnote">文字の大きさ・画面の色・いま勉強している試験は、右上の「⚙ 設定」で変えます。</p>');
+  // 「そのほか」の箱（details.others）を開いて、その画面に要るものだけ並べる（畳むのは中の1段だけ。U12）
+  const others = $app.querySelector(":scope > details.others");
+  const pick = sel => others ? others.querySelector(":scope > " + sel) : null;
+  if (id === "bunya" && others) {  // 新人研修は「分野で学ぶ」の先頭（論文を書く前の準備）
+    const t = pick("details.training"); if (t) { t.classList.add("win"); const sm = t.querySelector(":scope > summary"); if (sm && !sm.textContent.startsWith("はじめに")) sm.textContent = "はじめに：" + sm.textContent;
+      const bn = document.getElementById("bnLearn"); if (bn) bn.before(t); }
+    others.remove();
+  }
+  if ((id === "sonota" || id === "hikkoshi") && others) {
+    const box = document.createElement("div"); box.className = "scrsonota";
+    if (id === "hikkoshi") {  // 書き出し・読み込みのボタンはこの画面だけにある（記録の控えの帯もここへ来る）
+      const w = pick("#appwin"); if (w) { const sec = document.createElement("section"); sec.className = "win"; sec.id = "appwin";
+        [...w.childNodes].forEach(n => { if (n.nodeName !== "SUMMARY") sec.appendChild(n); }); box.appendChild(sec); }
+    } else {
+      // このアプリについて：ご利用の前に・個人情報だけ。同じ言葉の見出しが画面に2つ並ばないよう、中の見出しは「ご利用の前に」にする
+      [...others.children].forEach(n => { if (n.tagName !== "DETAILS" || n.classList.contains("training") || n.id === "appwin") return;
+        const sm = n.querySelector(":scope > summary"), t = sm ? sm.textContent : "";
+        if (/^このアプリについて/.test(t)) { sm.textContent = "ご利用の前に"; box.appendChild(n); }
+        else if (/^個人情報/.test(t)) box.appendChild(n); });
+      box.insertAdjacentHTML("afterbegin", '<p class="note scrsetnote">文字の大きさ・画面の色・いま勉強している試験・記録の引っ越しは、右上の「⚙ 設定」にあります。</p>');
+    }
+    others.replaceWith(box);
   }
   if (id === "bunya") { const h = $app.querySelector("#bnLearn h2"); if (h) h.textContent = "分野を選ぶ（教科書→問題）"; }
   if (id === "shiken") { const h = $app.querySelector(".kmhead h2"); if (h) h.textContent = "試験を選ぶ（演習・模試）"; }
@@ -29306,7 +29332,7 @@ function scrPart(id) {
         ${row("scrShiken", "試", "試験の対策", `演習・本番形式の模試（${exams}つの試験）${last ? `<br>前回：<b>${esc(last)}</b>` : ""}`, due ? `<b class="due">復習${due}</b>` : "")}
         ${row("scrKiroku", "録", "学習の記録", "16週間の記録・科目ごとの成績")}
         ${row("scrSagasu", "探", "さがす", "論文・教科書・判例・条文・択一")}
-        ${row("scrSonota", "他", "そのほか", "新人研修・判例一覧・ホーム画面に追加・記録の引っ越し・このアプリについて")}
+        ${row("scrSonota", "書", "このアプリについて", "ご利用の前に・個人情報・感想・更新情報")}
       </nav>`);
       $app.appendChild(src);
       const go = (id, fn) => { const b = document.getElementById(id); if (b) b.onclick = () => window[fn](); };
@@ -29315,7 +29341,7 @@ function scrPart(id) {
     return r;
   };
   // ---- # と画面 ----
-  const MAP = { bunya: "showBunya", shiken: "showShiken", kiroku: "showRecord", sagasu: "showSearch", sonota: "showSonota", ronbun: "showRonbun", gyosei: "showGyosei", hanrei: "showHanrei", kamoku: "showKm" };
+  const MAP = { bunya: "showBunya", shiken: "showShiken", kiroku: "showRecord", sagasu: "showSearch", sonota: "showSonota", hikkoshi: "showHikkoshi", ronbun: "showRonbun", gyosei: "showGyosei", hanrei: "showHanrei", kamoku: "showKm" };
   const NAME = Object.fromEntries(Object.entries(MAP).map(([h, n]) => [n, h]));
   const TITLE = "天秤の書";
   const hashOf = e => { const m = /^(\w+)(\[.*\])$/.exec(e || ""); if (!m) return null; const [, n, a] = m; let args = []; try { args = JSON.parse(a); } catch {}
