@@ -14,8 +14,8 @@ const VER = new Date(epoch ? Number(epoch) * 1000 : Date.now()).toISOString().sl
 // 外側（head と tail）の境目。tail の1行目（TAIL_START）を変えるときは、前に作った index.html からも
 // 取り出せるよう、前の1行目を TAIL_STARTS に残す。
 const HEAD_END = "</head><body>\n";
-const TAIL_START = "\n<p style=\"text-align:center;margin:16px 0 24px;font:13px system-ui,sans-serif\"><a href=\"changes.html\"";
-const TAIL_STARTS = [TAIL_START];
+const TAIL_START = "\n<p id=\"tenbin-foot\" style=\"text-align:center;margin:16px 0 24px;font:13px system-ui,sans-serif\">";
+const TAIL_STARTS = [TAIL_START, "\n<p style=\"text-align:center;margin:16px 0 24px;font:13px system-ui,sans-serif\"><a href=\"changes.html\""];
 const MARK = "<script>window.TENBIN_PWA = true; window.TENBIN_VER = ";
 const unwrap = (html) => {
   // 外側が付けた <script> の行で見分ける。本体のコメントにも「window.TENBIN_PWA = true」の文字があるため、
@@ -93,6 +93,19 @@ const splitJobun = (h) => {
 };
 const { rest: body, json: jobunJson } = splitJobun(joinJobun(stripArtifactFrame(unwrap(fs.readFileSync(src, "utf8")))));
 fs.mkdirSync(out, { recursive: true });
+// 全ゲームの共通部品 game-core（感想フォーム・SNS への共有・不具合の帯など。shared-workflows の template/core/core.js）。
+// 中身は shared-workflows の node scripts/sync-template.mjs が index.html の core:begin〜core:end のあいだに写す（Template sync が自動で PR を出す）。
+// ここでは前の index.html（元が index.html ならそれ、無ければ出力先の index.html、それも無ければこのリポジトリの index.html）から受け継ぐだけ。写しをここで直さない。
+// 2026-11-29 天秤の書が repos.txt で app になっていて、共通部品の配布とゲーム一覧から外れていた（shared-workflows incidents/2026-11-29-tenbin-outside-game-parts.md）
+const CORE_RE = /<!-- core:begin[\s\S]*?<!-- core:end -->/;
+const coreBlock = (() => {
+  for (const f of [src, path.join(out, "index.html"), new URL("../index.html", import.meta.url)]) {
+    let h = ""; try { h = fs.readFileSync(f, "utf8"); } catch { continue; }
+    const m = h.includes(MARK) && h.match(CORE_RE); if (m) return m[0];
+  }
+  console.error("::warning::game-core の写しが見つからない。空の印を置くので、shared-workflows で node scripts/sync-template.mjs <tenbin のフォルダ> を回して写す");
+  return "<!-- core:begin（template/core/core.js の写し。ここでは直さない。node scripts/sync-template.mjs で写す） -->\n<!-- core:end -->";
+})();
 const head = `<!doctype html>
 <html lang="ja"><head>
 <meta charset="utf-8">
@@ -106,12 +119,13 @@ const head = `<!doctype html>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="天秤の書">
-<style>*,*::before,*::after{box-sizing:border-box}html,body{margin:0;padding:0}body{background:#14302a}[hidden]{display:none!important}</style>
+<style>*,*::before,*::after{box-sizing:border-box}html,body{margin:0;padding:0}body{background:#14302a}[hidden]{display:none!important}#tenbin-foot>a{display:inline-flex;align-items:center;min-height:44px;padding:0 6px}</style>
 <script>window.TENBIN_PWA = true; window.TENBIN_VER = "${VER}";</script>
+${coreBlock}
 </head><body>
 `;
 const tail = `
-<p style="text-align:center;margin:16px 0 24px;font:13px system-ui,sans-serif"><a href="changes.html" style="color:#cfe3d9">更新情報</a>　<a id="kofi" href="https://ko-fi.com/satouaaaaa" target="_blank" rel="noopener noreferrer" style="color:#cfe3d9">☕ Ko-fi で応援</a><br><span style="display:inline-block;margin-top:6px;color:#9fbfb2;font-size:12px">天秤の書は無料・広告なしで、ひとりで作っています。応援は、問題の追加と判例の確かめに使います。</span></p>
+<p id="tenbin-foot" style="text-align:center;margin:16px 0 24px;font:13px system-ui,sans-serif"><a href="#" data-feedback="fun" style="color:#cfe3d9">感想・質問を送る</a>　<a href="#" data-share style="color:#cfe3d9">共有</a>　<a href="changes.html" style="color:#cfe3d9">更新情報</a>　<a id="kofi" href="https://ko-fi.com/satouaaaaa" target="_blank" rel="noopener noreferrer" style="color:#cfe3d9">☕ Ko-fi で応援</a><br><span style="display:inline-block;margin-top:6px;color:#9fbfb2;font-size:12px">天秤の書は無料・広告なしで、ひとりで作っています。応援は、問題の追加と判例の確かめに使います。</span></p>
 <details id="tenbin-about" style="max-width:640px;margin:0 auto 24px;padding:0 16px;color:#cfe3d9;font:13px/1.7 system-ui,sans-serif">
 <summary style="text-align:center;cursor:pointer">このアプリについて（ご利用の前に）</summary>
 <ul style="margin:8px 0 0;padding-left:1.2em">
