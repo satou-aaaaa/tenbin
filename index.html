@@ -18,7 +18,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="天秤の書">
 <style>*,*::before,*::after{box-sizing:border-box}html,body{margin:0;padding:0}body{background:#14302a}[hidden]{display:none!important}#tenbin-foot>a{display:inline-flex;align-items:center;min-height:44px;padding:0 6px}</style>
-<script>window.TENBIN_PWA = true; window.TENBIN_VER = "202611290512";</script>
+<script>window.TENBIN_PWA = true; window.TENBIN_VER = "202611291327";</script>
 <!-- core:begin（template/core/core.js の写し。ここでは直さない。node scripts/sync-template.mjs で写す） -->
 <script id="game-core">
 // ゲームの共通部品 game-core。ひな形: satou-aaaaa/shared-workflows の template/core/core.js。
@@ -1373,7 +1373,8 @@ html body .wlist > button.uxwAll { grid-column: 1 / -1; justify-content: center;
   const start = () => { const a = document.getElementById("app"); if (!a) return; fold(); new MutationObserver(fold).observe(a, { childList: true }); };
   if (document.getElementById("app")) start(); else new MutationObserver((l, o) => { if (document.getElementById("app")) { o.disconnect(); start(); } }).observe(document.documentElement, { childList: true, subtree: true });
 })();
-// 第6回：どの画面でも右上に「⚙ 設定」。文字の大きさ・画面の色をその場で変える（ホームの「そのほか」と同じ記録 tenbin-fs・tenbin-theme）
+// 第6回：どの画面でも右上に「⚙ 設定」。文字の大きさ・画面の色をその場で変える（記録 tenbin-fs・tenbin-theme）
+// 設定を変える所はここ1つだけ（2026-11-29 感想「ホーム画面で『設定』と『そのほか』がバラバラ」。前は「そのほか」にも文字の大きさ・画面の色があった）
 (function () {
   const OPTS = [["fs", "文字の大きさ", [["n", "標準"], ["l", "大"]]], ["th", "画面の色", [["dark", "深緑"], ["paper", "紙（明るい）"]]]];
   const cur = k => k === "fs" ? (document.documentElement.dataset.fs || "n") : (document.documentElement.dataset.theme === "paper" ? "paper" : "dark");
@@ -29229,6 +29230,10 @@ function scrPart(id) {
     [...d.children].forEach(n => { if (n.tagName !== "SUMMARY") box.appendChild(n); });
     d.replaceWith(box);
     box.querySelectorAll(":scope > details.training").forEach(t => t.classList.add("win"));
+    // 文字の大きさ・画面の色は右上の「⚙ 設定」だけで変える（2026-11-29 感想「『設定』と『そのほか』がバラバラ」）。
+    // 同じ設定が2か所にあると、どちらで変えるのか迷う（NN/g「Consistency and Standards」）。前の置き場で探す人のために一言だけ残す。
+    box.querySelectorAll(':scope > .fsw[aria-label="文字の大きさ"], :scope > .fsw[aria-label="画面の色"]').forEach(n => n.remove());
+    box.insertAdjacentHTML("afterbegin", '<p class="note scrsetnote">文字の大きさ・画面の色・いま勉強している試験は、右上の「⚙ 設定」で変えます。</p>');
   }
   if (id === "bunya") { const h = $app.querySelector("#bnLearn h2"); if (h) h.textContent = "分野を選ぶ（教科書→問題）"; }
   if (id === "shiken") { const h = $app.querySelector(".kmhead h2"); if (h) h.textContent = "試験を選ぶ（演習・模試）"; }
@@ -29267,7 +29272,7 @@ function scrPart(id) {
         ${row("scrShiken", "試", "試験の対策", `演習・本番形式の模試（${exams}つの試験）${last ? `<br>前回：<b>${esc(last)}</b>` : ""}`, due ? `<b class="due">復習${due}</b>` : "")}
         ${row("scrKiroku", "録", "学習の記録", "16週間の記録・科目ごとの成績")}
         ${row("scrSagasu", "探", "さがす", "論文・教科書・判例・条文・択一")}
-        ${row("scrSonota", "他", "そのほか", "新人研修・判例一覧・文字の大きさ・画面の色・ホーム画面に追加・このアプリについて")}
+        ${row("scrSonota", "他", "そのほか", "新人研修・判例一覧・ホーム画面に追加・記録の引っ越し・このアプリについて")}
       </nav>`);
       $app.appendChild(src);
       const go = (id, fn) => { const b = document.getElementById(id); if (b) b.onclick = () => window[fn](); };
