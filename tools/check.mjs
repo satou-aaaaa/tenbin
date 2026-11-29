@@ -1153,7 +1153,8 @@ if (process.argv.includes("--browser")) {
     const measure = () => page.evaluate(() => { const a = document.getElementById("app"), vis = (e) => e.getClientRects().length > 0;
       return { h2: [...a.querySelectorAll("h2")].filter(vis).length, tall: document.documentElement.scrollHeight / innerHeight,
         nest: [...a.querySelectorAll("details details")].filter(vis).length, dest: a.querySelectorAll(":scope > nav.scrnav > button").length,
-        hash: location.hash, head: (a.querySelector(":scope > .chapter-head") || {}).textContent || "" }; });
+        hash: location.hash, head: (a.querySelector(":scope > .chapter-head") || {}).textContent || "",
+        dupSet: [...a.querySelectorAll("[data-fs], [data-th]")].filter((e) => e.tagName === "BUTTON" && !e.closest("#uxwSet")).length }; });
     await page.goto(url, { waitUntil: "load" }); await page.evaluate(() => { localStorage.clear(); localStorage.setItem("tenbin-onboard", "1"); });
     for (const [h, fn] of Object.entries(SCR)) {
       await page.goto("about:blank"); await page.goto(url + (h ? "#" + h : ""), { waitUntil: "load" }); await page.waitForTimeout(900);
@@ -1164,6 +1165,8 @@ if (process.argv.includes("--browser")) {
       if (r.h2 > 5) bad.push(`${name}: 見出し ${r.h2}（5まで）`);
       if (vp.width < 500 && r.tall > 3) bad.push(`${name}: 長さ 画面${r.tall.toFixed(1)}個分（3まで）`);
       if (r.nest) bad.push(`${name}: 畳んだ中にさらに畳む ${r.nest}`);
+      // 文字の大きさ・画面の色を変える所は右上の「⚙ 設定」1つだけ（2026-11-29 感想「ホームで『設定』と『そのほか』がバラバラ」）
+      if (r.dupSet) bad.push(`${name}: 「⚙ 設定」のほかにも文字の大きさ・画面の色を変える所がある（${r.dupSet}）`);
       if (h) { await page.goBack(); await page.waitForTimeout(400); const b = await measure();
         if (b.hash || b.dest < 3) bad.push(`#${h} から「戻る」でホームに戻らない（${b.hash} ${b.head.slice(0, 10)}）`); }
     }
