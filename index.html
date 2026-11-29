@@ -18,7 +18,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="天秤の書">
 <style>*,*::before,*::after{box-sizing:border-box}html,body{margin:0;padding:0}body{background:#14302a}[hidden]{display:none!important}#tenbin-foot>a{display:inline-flex;align-items:center;min-height:44px;padding:0 6px}body:has(#app>*) #tenbin-about{display:none}</style>
-<script>window.TENBIN_PWA = true; window.TENBIN_VER = "202611291624";</script>
+<script>window.TENBIN_PWA = true; window.TENBIN_VER = "202611291714";</script>
 <!-- core:begin（template/core/core.js の写し。ここでは直さない。node scripts/sync-template.mjs で写す） -->
 <script id="game-core">
 // ゲームの共通部品 game-core。ひな形: satou-aaaaa/shared-workflows の template/core/core.js。
@@ -8791,6 +8791,11 @@ const $app = document.getElementById("app");
 // 各画面の見出しの左に「目次」ボタンを置く（下の「目次にもどる」「やめる」と同じ動き）
 new MutationObserver(() => {
   const head = $app.querySelector(":scope > .chapter-head"), back = $app.querySelector("#quit, #home");
+  // 下に「もどる」が無い画面（事件の途中・論文の答え合わせ）にも、上の「‹ 目次」を置いて出口をそろえる（2026-11-29 点検の案 C）
+  if (head && !back && !head.querySelector(".topback") && $app.querySelector(":scope > .steps, section.cmp")) {
+    const b = document.createElement("button"); b.className = "topback"; b.textContent = "‹ 目次"; b.setAttribute("aria-label", "目次にもどる");
+    b.onclick = () => showOffice(); head.prepend(b); return;
+  }
   if (!head || !back || head.querySelector(".topback")) return;
   const b = document.createElement("button"); b.className = "topback"; b.textContent = "‹ 目次"; b.setAttribute("aria-label", back.textContent.trim());
   b.onclick = () => back.click(); head.prepend(b);
@@ -9236,7 +9241,7 @@ function startWrite(id) {
   const hintSets = big ? [p.secs.map(s => s.h), p.secs.flatMap(s => s.k)] : [[p.p], p.k];
   $app.innerHTML = `<div class="chapter-head">${big ? "★ 大問" : "依頼"}「${esc(p.title)}」</div>
     <section class="win facts">
-      <div class="qhead"><span class="tag">依頼</span><span class="tag" style="border-color:var(--muted);color:var(--muted)">${esc(p.kamoku)}</span><span class="qcount">${esc(p.label)}</span></div>
+      <div class="qhead"><span class="tag">${esc(p.kamoku)}</span><span class="qcount">${esc(p.label)}</span></div>
       <h4 class="ph">【事例】</h4>
       ${p.story.map(t => `<p class="quote">${esc(t)}</p>`).join("")}
       ${p.facts ? `<ul class="memo">${shuffle(p.facts).map(f => `<li>${esc(f.fact)}</li>`).join("")}</ul>` : ""}
@@ -9895,18 +9900,18 @@ function writeCompare(id, meta = { time: null, hints: 0 }) {
   const mineHTML = t => t.trim() ? esc(t) : `<span class="note">（未記入）</span>`;
   const modelText = big ? p.secs.map(s => s.text).join("\n") : p.m.join("");
   $app.innerHTML = `<div class="chapter-head">${big ? "★ 大問" : "依頼"}「${esc(p.title)}」</div>
-    <p class="note cmpwide">「AIに添削・採点してもらう」をおすと、AIが添削して観点ごとにチェックを入れます。自分で採点するときは、あなたの答案と模範答案を見比べて、できている観点にチェックを入れましょう。模範答案は一例です。言い回しがちがっても、観点がそろっていればチェックして構いません。</p>
+    <p class="note cmpwide">模範答案と見比べて、できている観点にチェックを入れましょう。模範答案は一例です。言い回しがちがっても、観点がそろっていればチェックして構いません。AIに採点してもらうこともできます（下の「AIの添削・採点」）。</p>
     ${big
       ? `<section class="win cmp"><div class="qhead"><span class="tag">あなたの答案</span><span class="qcount tnum">${mine[0].length}字</span></div><div class="mine">${mineHTML(mine[0])}</div></section>
     ${p.secs.map((s, i) => `<section class="win cmp">
       <div class="qhead"><span class="tag">論点${i + 1}</span><span class="note" style="margin:0">${esc(s.h)}</span></div>
-      <details class="modeld"${wideNow() ? " open" : ""}><summary>模範答案を見る</summary><div class="model">${esc(s.text)}</div></details>
+      <details class="modeld" open><summary>模範答案</summary><div class="model">${esc(s.text)}</div></details>
       ${checkHTML(checks[i])}
     </section>`).join("")}`
       : WPARTS.map(([t], i) => `<section class="win cmp">
       <div class="qhead"><span class="tag">${i + 1}. ${t}</span></div>
       <div class="pair"><div><h4>あなたの答案</h4><div class="mine">${mineHTML(mine[i])}</div></div>
-      <details class="modeld"${wideNow() ? " open" : ""}><summary>模範答案を見る</summary><div class="model">${esc(p.m[i])}</div></details></div>
+      <details class="modeld" open><summary>模範答案</summary><div class="model">${esc(p.m[i])}</div></details></div>
       ${checkHTML(checks[i])}
     </section>`).join("")}
     ${kaisetsuHTML(p.id)}
@@ -10238,6 +10243,9 @@ function startDrill() {
   const deck = [...due, ...unseen, ...learned].slice(0, 10);
   drillQ({ deck, i: 0, right: 0, retry: [] });
 }
+// 事件の論点の問題は、ドリルでは事件の話から切り離されて「最高裁の結論は？」だけになる。事件名と事件メモを添える（2026-11-29 点検の案 D）
+const drillCtx = q => { const m = /^(.+)-q\d+$/.exec(q.id || ""), c = m && CASES.find(x => x.id === m[1]); if (!c) return "";
+  return `<details class="win drctx"><summary>${esc(c.label)}「${esc(c.title)}」の事件メモ</summary><ul class="memo">${c.facts.map(f => `<li>${esc(f.fact)}</li>`).join("")}</ul></details>`; };
 function drillQ(d) {
   if (d.i >= d.deck.length) return drillEnd(d);
   const orig = d.deck[d.i], q = viewQ(orig);
@@ -10245,6 +10253,7 @@ function drillQ(d) {
   $app.innerHTML = `
     <div class="chapter-head">今日の復習ドリル</div>
     <div class="dprog" aria-hidden="true"><i style="width:${Math.min(100, d.i / d.deck.length * 100)}%"></i></div>
+    ${drillCtx(orig)}
     <section class="win">${questionHTML(q, [TAGS[q.t], q.field], isRetry ? "もう一度" : `${d.i + 1}/${Math.min(10, d.deck.length)}`)}</section>
     <section class="win msg" id="msg" hidden></section>
     <div class="row"><button id="quit">やめる</button></div>`;
@@ -28599,12 +28608,13 @@ const agItem = (el, ptsSel) => { const t = el.textContent.replace(/\s+/g, " ").t
 // 論文演習（司法試験・予備の実務基礎・労働法）：これまでの「Claudeの添削」を、観点ごとの採点まで自動で入れる形にする
 bindAI = function (p, mine, checks, boxes) {
   const sec = document.getElementById("ai"); if (!sec) return;
-  const lead = $app.querySelector(".cmpwide"); if (lead) lead.after(sec);  // 答え合わせの画面のいちばん上に出す
+  // 自分の答案と模範答案の見比べを先に、AIの添削はその下（解説の上）に出す（2026-11-29 satou の点検で選んだ案 B。前は画面のいちばん上で、見比べが1画面ほど下に押し出されていた）
+  const last = [...$app.querySelectorAll("section.cmp")].pop(); if (last) last.after(sec);
   const items = checks.flat().map(label => ({ label, pts: 0 }));
   const grade = document.getElementById("grade");
   agMount(sec, {
     key: "ron:" + p.id + "\n" + mine.join("\n"),
-    intro: "ボタンをおすと、AIが答案を読んで点数をつけ、良い点と直すとよい点を教えてくれます。",
+    intro: "自分で採点する代わりに、AIが観点ごとにチェックを入れ、良い点と直すとよい点を教えます。",
     prompt: () => aiPrompt(p, mine, checks),
     items,
     apply: v => { let n = 0; boxes.forEach((b, i) => { if (b.disabled) return; b.checked = v[i]; b.dispatchEvent(new Event("change")); n++; }); return n > 0; },
@@ -29365,6 +29375,63 @@ function scrPart(id) {
   addEventListener("hashchange", () => { let h = location.hash.slice(1); try { h = decodeURIComponent(h); } catch {} if (h === nowHash()) return; if (h) open(h); else showOffice(); });
   window.__tenbinOpenHash = () => { const h = location.hash.slice(1); if (h) open(h); };
 })();
+// ===== 択一の答え合わせを短く（2026-11-29） =====
+// satou「問題・回答の画面がごちゃっとしている」・「同じ文言が2つ並ばないように」。点検で、選択肢の文を問題のカードで見せたあと
+// 「肢ごとの正誤」でもう一度ぜんぶ書き、くわしい解説と根拠条文も最初から開いていて、スマホで約4.5画面分あった。
+// 答えたら、各選択肢のすぐ下に「○ 正しい／× 誤り」と理由を出し（選択肢の文は1回だけ）、結果の見出しを選択肢の上に移す。
+// くわしい解説・根拠条文（本文）は畳む。描いたあとに手を加える（ほかの部品が描き終えてから動かす）。
+// 根拠：細かい情報は求められたときに出す（NN/g Progressive Disclosure）。答え合わせは短く具体的に、一度に出しすぎない（Shute 2008）。
+(() => {
+  const norm = t => (t || "").replace(/\s+/g, "");
+  const fold = msg => {
+    msg.querySelectorAll("details.jobun[open]").forEach(d => { if (!d.dataset.chUser) d.open = false; });
+    msg.querySelectorAll(".gydet:not([data-chw])").forEach(det => {
+      det.dataset.chw = "1";
+      const h = det.querySelector(":scope > h4"), heads = [...det.querySelectorAll(":scope > ul > li > b")].map(b => b.textContent.trim()).filter(Boolean);
+      const w = document.createElement("details"); w.className = "chdet";
+      w.innerHTML = `<summary>くわしい解説${heads.length ? `（${heads.map(esc).join("・")}）` : ""}</summary>`;
+      det.before(w); w.appendChild(det); if (h) h.hidden = true;
+    });
+  };
+  const run = () => {
+    const msg = document.getElementById("msg"); if (!msg || msg.hidden) return;
+    const res = msg.querySelector(":scope > .gyres"), wrap = msg.querySelector(":scope > .gyexw:not(.kmw)");
+    if (res && wrap && !wrap.hidden) {
+      const ch = $app.querySelector(".choices:not(.ox)"), btns = ch ? [...ch.querySelectorAll(":scope > button")] : [];
+      const lis = [...wrap.querySelectorAll(":scope > ol.gyex > li")];
+      const same = btns.length && btns.length === lis.length && btns.every(b => b.disabled) && lis.every((li, j) => {
+        const t = li.querySelector(".gyct"), s = btns[j].querySelector("span:not(.key)");
+        return t && s && norm(t.textContent) === norm(s.textContent); });
+      if (same) {
+        lis.forEach((li, j) => {
+          const box = document.createElement("div"); box.className = "chwhy" + (li.classList.contains("ans") ? " ans" : "") + (li.classList.contains("mine") ? " mine" : "");
+          const tf = li.querySelector(".gytf"), mine = li.querySelector(".gytag.mine"), cx = li.querySelector(".gycx");
+          if (tf || mine) { const top = document.createElement("p"); top.className = "chtf"; if (tf) top.appendChild(tf); if (mine) top.appendChild(mine); box.appendChild(top); }
+          if (cx) box.appendChild(cx);
+          if (box.childNodes.length) btns[j].after(box);
+        });
+        wrap.hidden = true; wrap.dataset.chMoved = "1";
+        ch.before(res);  // 結果の見出しは選択肢の上（下の理由を読む前に正誤がわかる）
+        requestAnimationFrame(() => { res.style.scrollMarginTop = "12px"; res.scrollIntoView({ behavior: "auto", block: "start" }); });
+      }
+    }
+    fold(msg);
+  };
+  let queued = false;
+  new MutationObserver(() => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; try { run(); } catch (e) { console.warn("choice why", e); } }); })
+    .observe($app, { childList: true, subtree: true });
+  $app.addEventListener("toggle", e => { const d = e.target; if (d.matches && d.matches("details.jobun") && d.open) d.dataset.chUser = "1"; }, true);
+  const css = document.createElement("style");
+  css.textContent = `.chwhy{margin:-8px 0 0;padding:6px 12px 8px;border:1px dashed var(--line);border-top:0;border-radius:0 0 4px 4px;font-size:14.5px;line-height:1.7}
+.choices .chwhy button.jl{display:inline;width:auto;text-align:inherit;gap:0}
+.chwhy.ans{border-color:var(--hit)}.chwhy.mine:not(.ans){border-color:var(--miss)}
+.chwhy p{margin:0}.chwhy .chtf{display:flex;gap:8px;align-items:center;margin-bottom:2px}
+details.chdet{margin:8px 0;border:1px solid var(--line);border-radius:4px;padding:0 12px}
+details.chdet > summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--gold);font-size:14px}
+details.chdet[open]{padding-bottom:8px}`;
+  document.head.appendChild(css);
+})();
+// ===== 択一の答え合わせを短く ここまで =====
 showOffice();
 if (window.__tenbinOpenHash) window.__tenbinOpenHash();  // URL の # の画面を開く（16.）
 </script>
