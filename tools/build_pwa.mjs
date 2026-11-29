@@ -131,7 +131,7 @@ ${coreBlock}
 </head><body>
 `;
 const tail = `
-<p id="tenbin-foot" style="text-align:center;margin:16px 0 24px;font:13px system-ui,sans-serif"><a href="#" data-feedback="fun" style="color:#cfe3d9">感想・質問を送る</a>　<a href="#" data-share style="color:#cfe3d9">共有</a>　<a href="changes.html" style="color:#cfe3d9">更新情報</a>　<a id="kofi" href="https://ko-fi.com/satouaaaaa" target="_blank" rel="noopener noreferrer" style="color:#cfe3d9">☕ Ko-fi で応援</a><br><span style="display:inline-block;margin-top:6px;color:#9fbfb2;font-size:12px">天秤の書は無料・広告なしで、ひとりで作っています。応援は、問題の追加と判例の確かめに使います。</span></p>
+<p id="tenbin-foot" style="text-align:center;margin:16px 0 24px;font:13px system-ui,sans-serif"><a href="#" data-feedback="fun" style="color:#cfe3d9">感想・質問を送る</a>　<a href="#" data-share style="color:#cfe3d9">共有</a>　<a href="changes.html" style="color:#cfe3d9">更新情報</a>　<a id="kofi" href="https://ko-fi.com/satouaaaaa" target="_blank" rel="noopener noreferrer" class="core-kofi" style="color:#cfe3d9">Ko-fi で応援</a><br><span style="display:inline-block;margin-top:6px;color:#9fbfb2;font-size:12px">天秤の書は無料・広告なしで、ひとりで作っています。応援は、問題の追加と判例の確かめに使います。</span></p>
 <details id="tenbin-about" style="max-width:640px;margin:0 auto 24px;padding:0 16px;color:#cfe3d9;font:13px/1.7 system-ui,sans-serif">
 <summary style="text-align:center;cursor:pointer">このアプリについて（ご利用の前に）</summary>
 <ul style="margin:8px 0 0;padding-left:1.2em">
