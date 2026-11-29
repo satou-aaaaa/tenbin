@@ -317,6 +317,9 @@ if (process.argv.includes("--browser")) {
           free: shown.length, closed: [...a.querySelectorAll(".agFreeMore, .agChatBox, .agApiBox")].every((d) => !d.open),
           small: (a.querySelectorAll("details").forEach((d) => d.open = true), [...a.querySelectorAll("button, summary")].filter((e) => e.getClientRects().length && e.getBoundingClientRect().height < 43.5).map((e) => e.textContent.trim().slice(0, 12))) };
       });
+      // 参考判例の引用（判例名・裁判所・日付・事件番号・掲載誌）の途中にボタンを入れない（2026-11-29「カードで学ぶ」が判例名と裁判所のあいだに入り、引用が2つに切れていた）
+      const cut = await page.evaluate(async () => { for (const p of probs().filter((x) => !x.big)) { S.drafts[p.id] = S.drafts[p.id] || ["a", "b", "c", "d"]; writeCompare(p.id); await new Promise((r) => setTimeout(r, 0)); if (document.querySelector("#app ul.cites .hrbtn")) break; } return [...document.querySelectorAll("#app ul.cites > li")].filter((li) => { const k = [...li.childNodes]; const i = k.findIndex((n) => n.nodeName === "BUTTON"); return i >= 0 && k.slice(i + 1).some((n) => n.nodeName !== "BUTTON" && (n.textContent || "").trim()); }).length + (document.querySelector("#app ul.cites .hrbtn") ? 0 : 1000); });
+      if (cut >= 1000) ng("参考判例に「カードで学ぶ」が付いた論文が見つからない（検査が空回りする）"); else if (cut) ng(`参考判例の引用の途中にボタンがある（${cut}件）。ボタンは引用の後ろに置く`); else ok("参考判例のボタンは引用の後ろにある");
       if (r.order && r.heads === "総評,良い点,直すとよい点,書き直し例" && r.free <= 30 && r.closed && !r.small.length) ok("AIの添削は、ボタン→点数と見出しつきの添削→ほかの方法（閉じている）の順で出て、押す所はすべて 44px 以上");
       else ng(`AIの添削の並びが崩れている（ボタン→結果→ほかの方法:${r.order}・見出し:${r.heads}・無料の説明の字数:${r.free}・閉じている:${r.closed}・44px 未満:${r.small.join("／")}）`);
     }
