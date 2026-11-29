@@ -112,6 +112,12 @@ const head = `<!doctype html>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14302a">
 <meta name="description" content="司法試験の論文式を、事例問題で練習する学習ゲーム">
+<meta property="og:type" content="website">
+<meta property="og:title" content="天秤の書">
+<meta property="og:description" content="司法試験の論文式を、事例問題で練習する学習ゲーム">
+<meta property="og:url" content="https://satou-aaaaa.github.io/tenbin/">
+<meta property="og:image" content="https://satou-aaaaa.github.io/tenbin/icon-512.png">
+<meta name="twitter:card" content="summary">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
