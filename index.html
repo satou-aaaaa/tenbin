@@ -18,7 +18,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="天秤の書">
 <style>*,*::before,*::after{box-sizing:border-box}html,body{margin:0;padding:0}body{background:#14302a}[hidden]{display:none!important}#tenbin-foot>a{display:inline-flex;align-items:center;min-height:44px;padding:0 6px}</style>
-<script>window.TENBIN_PWA = true; window.TENBIN_VER = "202611291349";</script>
+<script>window.TENBIN_PWA = true; window.TENBIN_VER = "202611291526";</script>
 <!-- core:begin（template/core/core.js の写し。ここでは直さない。node scripts/sync-template.mjs で写す） -->
 <script id="game-core">
 // ゲームの共通部品 game-core。ひな形: satou-aaaaa/shared-workflows の template/core/core.js。
@@ -28101,7 +28101,7 @@ let hrField = null;  // いま見ている分野（カード・確認問題か�
 .hrq .hrch button { min-height: 48px; text-align: left; }
 .hrq button.hrright { border-color: var(--hit); color: var(--hit); opacity: 1; }
 .hrq button.hrmine:not(.hrright) { border-color: var(--miss); color: var(--miss); opacity: 1; }
-.hrbtn { display: inline-block; margin-left: 6px; font-size: 12px; min-height: 44px; padding: 4px 10px; vertical-align: middle; }
+.hrbtn { display: block; margin: 6px 0 2px; font-size: 12px; min-height: 44px; padding: 4px 10px; }
 .bnlearn #hrHome { width: 100%; min-height: 48px; display: flex; justify-content: space-between; align-items: center; gap: 8px; border-color: var(--gold); }
 .bnlearn #hrHome .hrhs { font-size: 12px; color: var(--muted); }
 `;
@@ -28149,7 +28149,7 @@ let hrField = null;  // いま見ている分野（カード・確認問題か�
       const btn = document.createElement("button"); btn.className = "hrbtn"; btn.textContent = "カードで学ぶ";
       btn.setAttribute("aria-label", `${h.t}の判例カードで学ぶ`);
       btn.onclick = () => { hrField = h.f; showHanreiCard(h.id); };
-      b.after(btn);
+      li.append(btn);  // 判例名と裁判所・日付のあいだに入れると引用が途中で切れる（2026-11-29）。引用の後ろの行に置く
     });
   };
   new MutationObserver(mark).observe($app, { childList: true, subtree: true });
