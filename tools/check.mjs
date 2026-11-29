@@ -87,7 +87,7 @@ const need = ["法律相談ではありません", "非公式", "正確さは保
 const miss = need.filter((w) => !about.includes(w));
 if (miss.length) ng("「このアプリについて」が無いか、次の言葉が抜けている: " + miss.join("・"));
 else ok("「このアプリについて」（免責・非公式・データの扱い）がある");
-// 3d2. アプリ本体の「その他」の中の「このアプリについて（ご利用の前に）」にも免責の5行があること。
+// 3d2. アプリ本体の「このアプリについて」の画面の「ご利用の前に」（もとの部品は目次の details.others の中）にも免責の5行があること。
 // 古い版の本体から作り直すと、ここだけ「このプロトタイプについて」に戻って抜けた（2026-11-04 #69）。外側（3d）だけでは気づけない
 const inner = (html.match(/<details class="win">\s*<summary>このアプリについて（ご利用の前に）<\/summary>[\s\S]*?<\/details>/) || [""])[0];
 const needIn = ["法律相談ではありません", "実施団体とは関係のない", "誤りや", "e-Gov 法令検索", "著作権は作者にあります"];
@@ -363,10 +363,13 @@ if (process.argv.includes("--browser")) {
     else {
       await page.click('#uxwSet [data-fs="l"]'); await page.click('#uxwSet [data-th="paper"]');
       const st = await page.evaluate(() => ({ fs: document.documentElement.dataset.fs, th: document.documentElement.dataset.theme, lfs: localStorage.getItem("tenbin-fs"), lth: localStorage.getItem("tenbin-theme"),
-        pressed: [...document.querySelectorAll("#uxwSet [aria-pressed=true]")].map((b) => b.textContent).join("・") }));
+        pressed: [...document.querySelectorAll("#uxwSet [data-fs][aria-pressed=true], #uxwSet [data-th][aria-pressed=true]")].map((b) => b.textContent).join("・"),
+        exam: [...document.querySelectorAll("#uxwSet .uxwExams [aria-pressed=true]")].map((b) => b.textContent).join("・") }));
       if (st.fs !== "l" || st.lfs !== "l") bad.push(`文字の大きさが変わらない（${st.fs}/${st.lfs}）`);
       if (st.th !== "paper" || st.lth !== "paper") bad.push(`画面の色が変わらない（${st.th}/${st.lth}）`);
       if (st.pressed !== "大・紙（明るい）") bad.push(`押した印がずれる（${st.pressed}）`);
+      // いま勉強している試験にも印が付く（2026-11-29 まで、窓を開くたびに試験の印を消していた）
+      if (st.exam !== "行政書士試験") bad.push(`いま勉強している試験の印がない・ずれる（${st.exam || "なし"}）`);
       await page.click("#uxwSet .uxclose");
       if (await page.evaluate(() => document.getElementById("uxwSet").open)) bad.push("「閉じる」で閉じない");
       if (!/行政書士/.test(await page.evaluate(() => document.querySelector("#app .chapter-head")?.textContent || ""))) bad.push("設定を閉じたら元の画面でない");
@@ -832,8 +835,10 @@ if (process.argv.includes("--browser")) {
           b.click(); await tick(); if (d && !d.hidden) out.push(`${n}：閉じない`); } };
       try {
         showOffice(); await tick(); await press("目次の今日の学習");
-        showSonota(); await tick();  // 新人研修・このアプリについては「そのほか」の画面（2026-11-23 画面を分ける）
-        $app.querySelectorAll("details").forEach((d) => d.open = true); await tick(); await press("そのほか（新人研修）");
+        showBunya(); await tick();  // 新人研修は「分野で学ぶ」の先頭（2026-11-29 「そのほか」を整理）
+        $app.querySelectorAll("details").forEach((d) => d.open = true); await tick(); await press("分野で学ぶ（新人研修）");
+        showSonota(); await tick();  // 研究の一覧の入口は「このアプリについて」の画面
+        $app.querySelectorAll("details").forEach((d) => d.open = true); await tick();
         const all = $app.querySelector(".kjabout .kjall"); if (!all) out.push("「このアプリについて」に研究の一覧を開くボタンがない");
         else { all.click(); await tick(); if ($app.querySelectorAll(".kjitem").length !== KONKYO.length) out.push("研究の一覧の数が合わない"); }
         if (typeof showRecord === "function") { showRecord(); await tick(); await press("学習の記録"); }
@@ -1149,12 +1154,24 @@ if (process.argv.includes("--browser")) {
     await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
     page.on("dialog", (d) => d.dismiss());
     const bad = [];
-    const SCR = { "": "showOffice", bunya: "showBunya", shiken: "showShiken", kiroku: "showRecord", sagasu: "showSearch", sonota: "showSonota" };
+    const SCR = { "": "showOffice", bunya: "showBunya", shiken: "showShiken", kiroku: "showRecord", sagasu: "showSearch", sonota: "showSonota", hikkoshi: "showHikkoshi" };
     const measure = () => page.evaluate(() => { const a = document.getElementById("app"), vis = (e) => e.getClientRects().length > 0;
       return { h2: [...a.querySelectorAll("h2")].filter(vis).length, tall: document.documentElement.scrollHeight / innerHeight,
         nest: [...a.querySelectorAll("details details")].filter(vis).length, dest: a.querySelectorAll(":scope > nav.scrnav > button").length,
         hash: location.hash, head: (a.querySelector(":scope > .chapter-head") || {}).textContent || "",
-        dupSet: [...a.querySelectorAll("[data-fs], [data-th]")].filter((e) => e.tagName === "BUTTON" && !e.closest("#uxwSet")).length }; });
+        dupSet: [...a.querySelectorAll("[data-fs], [data-th]")].filter((e) => e.tagName === "BUTTON" && !e.closest("#uxwSet")).length,
+        // 同じ言葉の見出し・入口が画面に2つ見えていないか（2026-11-29 「そのほか」の下に「このアプリについて」が2つ並んでいた）。
+        // 見出し（.chapter-head・h2・h3・summary）と入口（ホームの行き先の題）を、括弧の中を除いて比べる。目次の外の #tenbin-foot・#tenbin-about も数える
+        dupLabel: (() => { const norm = (t) => t.replace(/\s+/g, "").replace(/[▶›‹⚙：:]/g, "");
+          // 閉じた折りたたみの中（見出しの札を除く）は見えていないので数えない
+          const hid = (e) => { for (let d = e.closest("details:not([open])"); d; d = d.parentElement && d.parentElement.closest("details:not([open])")) { const s = d.querySelector(":scope > summary"); if (!s || !s.contains(e)) return true; } return false; };
+          const seen = new Set(), dup = new Set();
+          [...document.querySelectorAll("#app > .chapter-head, #app h2, #app h3, #app summary, #app nav.scrnav .ch-title, body > details > summary")].filter((e) => vis(e) && !hid(e)).forEach((e) => {
+            const c = e.cloneNode(true); c.querySelectorAll("button, .kjb").forEach((b) => b.remove());
+            // 括弧の外と中を別々の言葉として数える（「このアプリについて」と「ご利用の前に（このアプリについて）」も同じ言葉の重なり）
+            const t = c.textContent, parts = [t.replace(/[（(][^）)]*[）)]/g, ""), ...[...t.matchAll(/[（(]([^）)]*)[）)]/g)].map((m) => m[1])].map(norm).filter((x) => x.length >= 2);
+            new Set(parts).forEach((x) => (seen.has(x) ? dup : seen).add(x)); });
+          return [...dup]; })() }; });
     await page.goto(url, { waitUntil: "load" }); await page.evaluate(() => { localStorage.clear(); localStorage.setItem("tenbin-onboard", "1"); });
     for (const [h, fn] of Object.entries(SCR)) {
       await page.goto("about:blank"); await page.goto(url + (h ? "#" + h : ""), { waitUntil: "load" }); await page.waitForTimeout(900);
@@ -1166,6 +1183,7 @@ if (process.argv.includes("--browser")) {
       if (vp.width < 500 && r.tall > 3) bad.push(`${name}: 長さ 画面${r.tall.toFixed(1)}個分（3まで）`);
       if (r.nest) bad.push(`${name}: 畳んだ中にさらに畳む ${r.nest}`);
       // 文字の大きさ・画面の色を変える所は右上の「⚙ 設定」1つだけ（2026-11-29 感想「ホームで『設定』と『そのほか』がバラバラ」）
+      if (r.dupLabel.length) bad.push(`${name}: 同じ見出しが2つ見えている（${r.dupLabel.join("・")}）`);
       if (r.dupSet) bad.push(`${name}: 「⚙ 設定」のほかにも文字の大きさ・画面の色を変える所がある（${r.dupSet}）`);
       if (h) { await page.goBack(); await page.waitForTimeout(400); const b = await measure();
         if (b.hash || b.dest < 3) bad.push(`#${h} から「戻る」でホームに戻らない（${b.hash} ${b.head.slice(0, 10)}）`); }
@@ -1179,7 +1197,7 @@ if (process.argv.includes("--browser")) {
       if ((await measure()).hash) bad.push(`${h} の「目次にもどる」で # が消えない`);
     }
     if (bad.length) ng(`${vp.name}: 画面の分け方（U10〜U12）と #: ${[...new Set(bad)].slice(0, 10).join(" / ")}`);
-    else ok(`${vp.name}: ホームは行き先5つ、どの画面も見出し5つまで・3画面分まで・畳みは1段、# で開けて「戻る」でホームへ`);
+    else ok(`${vp.name}: ホームは行き先5つ、どの画面も見出し5つまで・3画面分まで・畳みは1段・同じ見出しは1つだけ、# で開けて「戻る」でホームへ`);
     await page.close();
   }
   // オフライン：一度開いたあと、ネットが切れても画面と条文の本文が出ること（sw.js が jobun.json も取っておく）
