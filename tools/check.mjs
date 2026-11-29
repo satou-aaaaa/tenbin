@@ -349,6 +349,36 @@ if (process.argv.includes("--browser")) {
     if (bad.length) ng(`ホームの前回の続き: ${bad.join(" / ")}`); else ok("ホームの「今日の学習」は前に使った試験から始まり、その試験に「前回の続き」の印が付く");
     await page.close();
   }
+  // 択一の答え合わせは短く、選択肢の文は1回だけ（2026-11-29 satou「問題・回答の画面がごちゃっとしている」「同じ文言が2つ並ばないように」）。
+  // 答えたら、結果の見出しが選択肢の上・各選択肢のすぐ下に正誤と理由・くわしい解説と根拠条文は畳む・スマホで3.5画面以内
+  {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    page.on("pageerror", (e) => errors.push(`択一の答え合わせ: ${e.message}`));
+    await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+    await page.goto(url, { waitUntil: "load" }); await page.waitForTimeout(1500);
+    const keys = await page.evaluate(() => typeof XM_CONF === "object" ? Object.keys(XM_CONF) : []);
+    const bad = [];
+    for (const k of keys) {
+      await page.evaluate((k) => { const c = XM_CONF[k]; xmRun(c, { deck: c.qs.filter((q) => !q.kumi).slice(0, 1), i: 0, right: 0, title: c.short }); }, k);
+      await page.waitForTimeout(200);
+      if (!(await page.$('#app .choices button[data-i="1"]'))) continue;
+      await page.click('#app .choices button[data-i="1"]'); await page.waitForTimeout(600);
+      const r = await page.evaluate(() => { const a = document.getElementById("app"), ch = a.querySelector(".choices"), btns = [...ch.querySelectorAll(":scope > button")];
+        const text = a.innerText.replace(/\s+/g, ""), res = a.querySelector(".gyres");
+        const twice = btns.map((b) => (b.querySelector("span:not(.key)") || {}).textContent || "").map((t) => t.replace(/\s+/g, "")).filter((t) => t.length > 8 && text.split(t).length - 1 > 1);
+        return { twice: twice.length, why: btns.filter((b) => b.nextElementSibling && b.nextElementSibling.matches(".chwhy")).length, n: btns.length,
+          resTop: !!(res && (res.compareDocumentPosition(ch) & Node.DOCUMENT_POSITION_FOLLOWING)),
+          open: document.querySelectorAll("#msg details.jobun[open], #msg details.chdet[open]").length, tall: document.documentElement.scrollHeight / innerHeight }; });
+      if (r.twice) bad.push(`${k}: 選択肢の文が2回出る（${r.twice}つ）`);
+      if (r.why !== r.n) bad.push(`${k}: 選択肢のすぐ下に理由が無い（${r.why}/${r.n}）`);
+      if (!r.resTop) bad.push(`${k}: 結果の見出しが選択肢の上に無い`);
+      if (r.open) bad.push(`${k}: くわしい解説・根拠条文が開いたまま（${r.open}）`);
+      if (r.tall > 3.5) bad.push(`${k}: 長さ 画面${r.tall.toFixed(1)}個分（3.5まで）`);
+    }
+    if (!keys.length) ng("択一の答え合わせ: 試験（XM_CONF）が見つからない");
+    else if (bad.length) ng(`択一の答え合わせ: ${bad.join(" / ")}`); else ok(`択一の答え合わせ（${keys.length}試験）は、結果→選択肢ごとの正誤と理由→ポイントの順で、選択肢の文は1回だけ・解説と条文は畳んである`);
+    await page.close();
+  }
   // どの画面でも右上の「⚙ 設定」から文字の大きさ・画面の色を変えられる（2026-11-07 satou「ホーム画面からでないと設定を変更できない」）
   {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
@@ -1010,7 +1040,10 @@ if (process.argv.includes("--browser")) {
         go(); await tick(); if (answer) { $app.querySelector(".choices button").click(); await tick(); }
         await tick();
         const li = [...$app.querySelectorAll(".gyex li")].find((l) => l.offsetParent);
-        if (!li) { out.push([name, "肢ごとの正誤が出ない"]); return; }
+        if (!li) { await new Promise((res) => requestAnimationFrame(() => res()));
+          // 2026-11-29 から、答え合わせの理由は各選択肢のすぐ下（.chwhy）に出す。肢の文は選択肢そのもので、理由だけを細字で出す
+          const w = [...$app.querySelectorAll(".chwhy > p.gycx")].find((x) => x.offsetParent);
+          out.push([name, w ? `選択肢/${getComputedStyle(w).fontWeight}` : "肢ごとの正誤が出ない"]); return; }
         const t = li.querySelector(":scope > p.gyct"), x = li.querySelector(":scope > p.gycx");
         if (!t || !t.textContent.trim()) { out.push([name, "肢の文が出ない"]); return; }
         out.push([name, `${getComputedStyle(t).fontWeight}/${x ? getComputedStyle(x).fontWeight : "なし"}`]);
@@ -1034,7 +1067,7 @@ if (process.argv.includes("--browser")) {
     });
     if (r === null) ok("択一の問題がないので解説の文字の太さは確かめない");
     else {
-      const bad = r.filter(([, v]) => !/^(700|bold)\/(400|normal|なし)$/.test(v));
+      const bad = r.filter(([, v]) => !/^(700|bold|選択肢)\/(400|normal|なし)$/.test(v));
       if (bad.length) ng(`解説の肢ごとの正誤で、肢の文が太字・理由が細字になっていない形式がある: ${bad.map(([n, v]) => `${n}（${v}）`).join(" / ")}`);
       else ok(`解説の肢ごとの正誤は、${r.length}の形式すべてで肢の文が太字・理由が細字`);
     }
@@ -1087,11 +1120,11 @@ if (process.argv.includes("--browser")) {
       const tick = () => new Promise((res) => setTimeout(res, 0)), bad = [], miss = [], forms = {};
       const laws = [...new Set(Object.keys(GY_JOBUN).map((k) => k.replace(/\d+条(?:の\d+)*$/, "")))].sort((a, b) => b.length - a.length);
       const RE = new RegExp(`(?<!旧|改正前の?)(${laws.map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})第?(\\d+)条((?:の\\d+)*)`, "g");
-      const SKIP = ".question, .choices, .kmst, .kmlead, .mine, .checks, .jobun, .jlbox, .cites, button, textarea, select, summary, a, h4, label";
+      const SKIP = ".question, .choices > button, .kmst, .kmlead, .mine, .checks, .jobun, .jlbox, .cites, button, textarea, select, summary, a, h4, label";
       const look = async (name, id, full) => {
         await tick(); await tick();
         const f = forms[name] = forms[name] || { n: 0, open: 0 }; f.n++;
-        if ($app.querySelector(".question button.jl, .choices button.jl, .kmst button.jl, .mine button.jl")) bad.push(`${name} ${id}：問題の文に出る`);
+        if ($app.querySelector(".question button.jl, .choices > button button.jl, .kmst button.jl, .mine button.jl")) bad.push(`${name} ${id}：問題の文に出る`);
         const w = document.createTreeWalker($app, NodeFilter.SHOW_TEXT); let n;
         while ((n = w.nextNode())) { const el = n.parentElement; if (!el.closest(".msg, .cmp") || el.closest(SKIP)) continue;
           for (const m of n.nodeValue.matchAll(RE)) if (GY_JOBUN[m[1] + m[2] + "条" + (m[3] || "")] && miss.length < 30) miss.push(`${id}「${m[0]}」`); }
