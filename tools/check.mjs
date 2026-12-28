@@ -87,6 +87,10 @@ const need = ["法律相談ではありません", "非公式", "正確さは保
 const miss = need.filter((w) => !about.includes(w));
 if (miss.length) ng("「このアプリについて」が無いか、次の言葉が抜けている: " + miss.join("・"));
 else ok("「このアプリについて」（免責・非公式・データの扱い）がある");
+// 3d1. AI添削の送り先の説明は、外側の「このアプリについて」にも Cloudflare（無料のAI）を書く。
+// プライバシー欄は Cloudflare と書いていたのに外側は Anthropic だけで食い違っていた（2026-12-28）。無料のAIの送り先が変わったらここも直す
+if (/tenbin-aigrade|AG_FREE_URL/.test(html) && !about.includes("Cloudflare")) ng("無料のAI添削（Cloudflare）を使っているのに、「このアプリについて」に送り先の Cloudflare が書かれていない");
+else ok("AI添削の送り先（Cloudflare）が「このアプリについて」にもある");
 // 3d2. アプリ本体の「このアプリについて」の画面の「ご利用の前に」（もとの部品は目次の details.others の中）にも免責の5行があること。
 // 古い版の本体から作り直すと、ここだけ「このプロトタイプについて」に戻って抜けた（2026-11-04 #69）。外側（3d）だけでは気づけない
 const inner = (html.match(/<details class="win">\s*<summary>このアプリについて（ご利用の前に）<\/summary>[\s\S]*?<\/details>/) || [""])[0];
