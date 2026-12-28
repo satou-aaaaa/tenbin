@@ -126,6 +126,14 @@ else ok("index.html の外枠は一つだけ");
   catch (e) { ng("jobun.json が読めない: " + e.message); }
 }
 
+// 3g2. 肢別○×：もとの問題から肢を取り出す部分は tools/ox-core.mjs の写し（有料側 tenbin-paid も同じ規則で肢を作る。食い違うと無料と有料で正誤が変わる）
+{
+  const region = (t) => (t.match(/\/\/ ox-core:begin\n([\s\S]*?)\/\/ ox-core:end/) || [])[1];
+  const core = readFileSync("tools/ox-core.mjs", "utf8"), a = region(core), b = region(html);
+  if (!a || !b) ng("肢別○×: ox-core:begin〜end が tools/ox-core.mjs か index.html に無い");
+  else if (a !== b) ng("肢別○×: index.html の ox-core が tools/ox-core.mjs と違う（直すときは両方そろえる）");
+  else ok("肢別○×: index.html の ox-core が tools/ox-core.mjs と同じ");
+}
 // 4. アイコンの大きさ（PNG の先頭 IHDR から幅と高さを読む）
 const pngSize = (f) => {
   const b = readFileSync(f);
@@ -295,6 +303,47 @@ if (process.argv.includes("--browser")) {
     if (clk === null) ok(`${vp.name}: 論文の答案の画面がないので経過時間の幅は確かめない`);
     else if (clk.n !== 1 || !clk.mw) ng(`${vp.name}: 論文の答案の経過時間の幅が数字で変わる（${clk.ws.join(",")}px・min-width ${clk.mw}px）。#clock の幅を固定する`);
     else ok(`${vp.name}: 論文の答案の経過時間の幅が変わらない`);
+    // 肢別○×（2026-12-28）：肢の数・正誤の筋・画面の流れ・今日 択一で解いた問題の肢を出さないこと・スマホ幅で横にはみ出さないこと
+    const oxr = await page.evaluate(() => {
+      const bad = [], c = TenbinOx.counts(), keys = Object.keys(c);
+      for (const k of keys) {
+        const items = TenbinOx.pool(k), ids = new Set();
+        if (items.length < 300) bad.push(`${k}: 肢が ${items.length} しかない`);
+        for (const it of items) { const e = TenbinOx.checkItem({ ...it, art: it.art || "x" }); if (e.length) bad.push(`${k} ${it.id}: ${e.join("・")}`); if (ids.has(it.id)) bad.push(`${k}: id が重なる ${it.id}`); ids.add(it.id); }
+      }
+      // 正誤の筋：「正しいもの」を選ぶ問題は、全部の肢が取れていれば ○ はちょうど1つ、「誤っているもの」なら × がちょうど1つ
+      const qs = [...XM_LIST.flatMap((x) => x.qs), ...GY_GO].filter((q) => q.tf !== false && !q.from), seen = new Set();
+      for (const q of qs) { if (seen.has(q.id)) continue; seen.add(q.id);
+        const its = TenbinOx.fromQuestion(q); if (its.length !== q.c.length) continue;
+        const neg = OX_NEG.test(q.q.split("\n")[0]), yes = its.filter((i) => i.ok).length;
+        if (yes !== (neg ? q.c.length - 1 : 1)) bad.push(`${q.id}: ○が ${yes} 個（${neg ? "誤っているもの" : "正しいもの"}の問題）`);
+        if (its[q.a].ok === !neg === false) bad.push(`${q.id}: 正解の肢の正誤が逆`); }
+      // 画面の流れ
+      const flow = [];
+      for (const k of ["takken", "gyosei"]) {
+        if (k === "gyosei") showGyosei(); else showXm(k);
+        const btn = document.querySelector(`[data-ox="${k}"]`); if (!btn) { flow.push(`${k}: 入口が無い`); continue; }
+        btn.click(); const mix = document.getElementById("oxMix") || document.getElementById("oxDue"); if (!mix) { flow.push(`${k}: 肢別○×の画面が出ない`); continue; }
+        if (!/\d+肢/.test(document.body.innerText)) flow.push(`${k}: 肢の数が出ない`);
+        mix.click(); const b0 = document.querySelector(".choices.ox button"); if (!b0) { flow.push(`${k}: 問題が出ない`); continue; }
+        if (document.querySelectorAll(".choices.ox button").length !== 2) flow.push(`${k}: ○×のボタンが2つでない`);
+        const w = document.documentElement.scrollWidth - innerWidth; if (w > 0) flow.push(`${k}: 出題の画面が ${w}px はみ出す`);
+        b0.click(); const m = document.getElementById("msg");
+        if (!m || m.hidden || !/理由/.test(m.innerText)) flow.push(`${k}: 答えたあとに理由が出ない`);
+        if (!Object.keys(S.ox.s).length) flow.push(`${k}: 記録が残らない`);
+      }
+      // 今日 択一で解いた問題の肢は、ほかに足りているかぎり出ない
+      const q0 = XM_CONF.takken.qs.find((q) => TenbinOx.fromQuestion(q).length), its0 = TenbinOx.fromQuestion(q0).map((i) => i.id);
+      S.ox.day[q0.id] = today();
+      for (let n = 0; n < 20; n++) if (TenbinOx.deck(TenbinOx.pool("takken")).some((i) => its0.includes(i.id))) { flow.push("今日 択一で解いた問題の肢が出た"); break; }
+      delete S.ox.day[q0.id];
+      // 有料側から肢を足せること（形の悪いものは入らない）
+      const n0 = TenbinOx.pool("takken").length, added = TenbinOx.register("takken", [{ id: "tk-n999.1", of: "tk-n999", sub: "権利関係", topic: "試験", text: "これは検査用の記述です。", ok: true, why: "検査用の理由です。", art: "検査" }, { id: "x" }]);
+      if (added !== 1 || TenbinOx.pool("takken").length !== n0 + 1) flow.push("TenbinOx.register が肢を足せない");
+      S.ox = { r: {}, s: {}, day: {} }; showOffice();
+      return { bad: [...bad.slice(0, 8), ...flow], c };
+    });
+    if (oxr.bad.length) ng(`${vp.name}: 肢別○×: ${oxr.bad.join(" / ")}`); else ok(`${vp.name}: 肢別○×の肢（${Object.entries(oxr.c).map(([k, v]) => `${k} ${v.ox}`).join("・")}）・正誤の筋・画面の流れが通る`);
     await page.close();
   }
   // AIの添削・採点の並び（2026-11-07 satou「AI添削の部分がわかりづらい」）：ボタン → 結果（点数・添削の見出し）→ ほかの方法、の順。
