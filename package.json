@@ -6,7 +6,8 @@
   "engines": { "node": ">=22" },
   "scripts": {
     "build": "node tools/build_pwa.mjs",
-    "check": "node tools/check.mjs --browser"
+    "check": "node tools/check.mjs --browser",
+    "verify-cites": "node tools/verify-cites.mjs index.html"
   },
   "devDependencies": {
     "playwright": "1.65.1"

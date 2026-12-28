@@ -32,5 +32,9 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npx playwright install --with-deps chromium
+      - name: 参考判例の引用を裁判所のページと照合する
+        run: |
+          node --test tools/verify-cites.test.mjs
+          node tools/verify-cites.mjs index.html
       - name: 検査
         run: node tools/check.mjs --browser --rebuild
