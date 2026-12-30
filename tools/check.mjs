@@ -1321,6 +1321,33 @@ if (process.argv.includes("--browser")) {
     else ok(`${vp.name}: ホームは行き先5つ、どの画面も見出し5つまで・3画面分まで・畳みは1段・同じ見出しは1つだけ、# で開けて「戻る」でホームへ`);
     await page.close();
   }
+  // お気に入り：問題の画面の「☆」で入れると、ホームの「お気に入り」に並び、✕で外れる。今日の学習のボタンは①から始まると書いてある
+  {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } }), bad = [];
+    await page.goto(url, { waitUntil: "load" }); await page.evaluate(() => { localStorage.clear(); localStorage.setItem("tenbin-onboard", "1"); });
+    await page.goto("about:blank"); await page.goto(url, { waitUntil: "load" }); await page.waitForTimeout(900);
+    if (!(await page.locator(".favsec").count())) bad.push("ホームに「お気に入り」が無い");
+    if (await page.locator(".favsec .favrow").count()) bad.push("入れる前から並んでいる");
+    if (!(await page.locator("#startToday + p.note").count())) bad.push("「今日の学習を始める」が①から始まる説明が無い");
+    const id = await page.evaluate(() => { const b = document.querySelector("[data-write]"); return b && b.dataset.write; });
+    if (!id) bad.push("開ける論文の問題が見つからない");
+    else {
+      await page.evaluate(i => startWrite(i), id); await page.waitForTimeout(300);
+      if (!(await page.locator("#favBtn").count())) bad.push("問題の画面に☆が無い");
+      else {
+        await page.click("#favBtn");
+        if ((await page.getAttribute("#favBtn", "aria-pressed")) !== "true") bad.push("☆を押しても入らない");
+        await page.evaluate(() => showOffice()); await page.waitForTimeout(300);
+        if ((await page.locator(`.favsec [data-write="${id}"]`).count()) !== 1) bad.push("入れた問題がホームに並ばない");
+        const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("roppo-quest-v2") || "{}").fav);
+        if (!Array.isArray(saved) || saved[0] !== id) bad.push("お気に入りが保存されない");
+        await page.click(".favsec [data-favdel]"); await page.waitForTimeout(300);
+        if (await page.locator(".favsec .favrow").count()) bad.push("✕で外れない");
+      }
+    }
+    if (bad.length) ng(`お気に入り: ${bad.join(" / ")}`); else ok("お気に入り：☆で入れるとホームに並び、✕で外れ、保存される。今日の学習のボタンは①から始まると書いてある");
+    await page.close();
+  }
   // オフライン：一度開いたあと、ネットが切れても画面と条文の本文が出ること（sw.js が jobun.json も取っておく）
   {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
