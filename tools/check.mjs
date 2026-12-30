@@ -1345,6 +1345,16 @@ if (process.argv.includes("--browser")) {
         if (await page.locator(".favsec .favrow").count()) bad.push("✕で外れない");
       }
     }
+    // 入口：ホームで「入口をお気に入りにする」から入れると並び、押すとその入口が開く
+    await page.evaluate(() => showOffice()); await page.waitForTimeout(300);
+    await page.evaluate(() => { document.querySelector(".favpick").open = true; });
+    if (!(await page.locator('[data-favtog="e:gyosei"]').count())) bad.push("入口の候補に行政書士が無い");
+    else {
+      await page.click('[data-favtog="e:gyosei"]'); await page.waitForTimeout(300);
+      if ((await page.locator('.favsec [data-favgo="e:gyosei"]').count()) !== 1) bad.push("入れた入口がお気に入りに並ばない");
+      else { await page.click('.favsec [data-favgo="e:gyosei"]'); await page.waitForTimeout(500);
+        if (await page.locator(".favsec").count()) bad.push("入口を押しても画面が変わらない"); }
+    }
     if (bad.length) ng(`お気に入り: ${bad.join(" / ")}`); else ok("お気に入り：☆で入れるとホームに並び、✕で外れ、保存される。今日の学習のボタンは①から始まると書いてある");
     await page.close();
   }

@@ -18,7 +18,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="天秤の書">
 <style>*,*::before,*::after{box-sizing:border-box}html,body{margin:0;padding:0}body{background:#14302a}[hidden]{display:none!important}#tenbin-foot>a{display:inline-flex;align-items:center;min-height:44px;padding:0 6px}body:has(#app>*) #tenbin-about{display:none}</style>
-<script>window.TENBIN_PWA = true; window.TENBIN_VER = "202612300106";</script>
+<script>window.TENBIN_PWA = true; window.TENBIN_VER = "202612300114";</script>
 <!-- core:begin（template/core/core.js の写し。ここでは直さない。node scripts/sync-template.mjs で写す） -->
 <script id="game-core">
 // ゲームの共通部品 game-core。ひな形: satou-aaaaa/shared-workflows の template/core/core.js。
@@ -29730,7 +29730,7 @@ window.TenbinOx = { fromQuestion: oxFromQuestion, checkItem: oxCheckItem, pool: 
   const isFav = id => S.fav.includes(id);
   const setFav = (id, on) => { S.fav = on ? [id, ...S.fav.filter(x => x !== id)] : S.fav.filter(x => x !== id); save(); };
   const st = document.createElement("style");
-  st.textContent = ".favsec .favrow{display:flex;gap:6px;align-items:stretch;margin:4px 0}.favsec .favrow>button:first-child{flex:1;text-align:left}.favsec .favdel{min-width:44px;min-height:44px}#favBtn{min-height:44px}";
+  st.textContent = ".favsec .favrow{display:flex;gap:6px;align-items:stretch;margin:4px 0}.favsec .favrow>button:first-child{flex:1;text-align:left}.favsec .favdel{min-width:44px;min-height:44px}.favsec .favtog{min-height:44px;margin:3px 3px 3px 0}.favsec summary{min-height:44px}#favBtn{min-height:44px}";
   document.head.appendChild(st);
   const baseWrite = startWrite;
   startWrite = function (id) {
@@ -29744,6 +29744,14 @@ window.TenbinOx = { fromQuestion: oxFromQuestion, checkItem: oxCheckItem, pool: 
     } catch (e) { console.warn("fav", e); }
     return r;
   };
+  // 学習の入口（試験・練習の種類）。ホームの既存のボタンを押して開く。キーは「e:」で始め、問題のid（論文）と区別する
+  const entrances = () => [
+    ["e:ronbun", "司法試験・論文式", "#goRonbun"], ["e:gyosei", "行政書士試験", "#goGyosei"],
+    ...(typeof XM_LIST !== "undefined" ? XM_LIST.map(c => ["e:xm:" + c.key, c.name, `.xmentry[data-k="${c.key}"]`]) : []),
+    ["e:norms", "規範カード", "#norms"], ["e:drill", "知識ドリル", "#drill"],
+    ["e:bunya", "分野で学ぶ", "#scrBunya"], ["e:shiken", "試験の対策", "#scrShiken"],
+  ];
+  const entOf = k => entrances().find(e => e[0] === k);
   const baseHome = showOffice;
   showOffice = function () {
     const r = baseHome.apply(this, arguments);
@@ -29751,14 +29759,21 @@ window.TenbinOx = { fromQuestion: oxFromQuestion, checkItem: oxCheckItem, pool: 
       const today = $app.querySelector("section.today"); if (!today) return r;
       const first = today.querySelector(".todo li button"), go = document.getElementById("startToday");
       if (first && go) { const n = document.createElement("p"); n.className = "note"; n.style.margin = "0"; n.textContent = "このボタンは、上の①から始まります。"; go.after(n); }
-      const ids = S.fav.filter(id => { try { return probOf(id); } catch { return false; } });
+      const favs = S.fav.filter(id => id.startsWith("e:") ? (entOf(id) && document.querySelector(entOf(id)[2])) : (() => { try { return probOf(id); } catch { return false; } })());
+      const row = id => {
+        if (id.startsWith("e:")) { const e = entOf(id); return `<div class="favrow"><button type="button" data-favgo="${esc(id)}"><span class="ch-title">${esc(e[1])}</span><span class="ch-sub">学習の入口</span></button><button type="button" class="favdel" data-favdel="${esc(id)}" aria-label="${esc(e[1])}をお気に入りから外す">✕</button></div>`; }
+        const p = probOf(id); return `<div class="favrow"><button type="button" data-write="${esc(id)}"><span class="ch-title">${esc(p.title)}</span><span class="ch-sub">${esc(p.kamoku)}</span></button><button type="button" class="favdel" data-favdel="${esc(id)}" aria-label="${esc(p.title)}をお気に入りから外す">✕</button></div>`;
+      };
+      const picks = entrances().filter(e => document.querySelector(e[2]));
       const sec = document.createElement("section"); sec.className = "win favsec"; sec.setAttribute("aria-label", "お気に入り");
       sec.innerHTML = `<div class="today-head"><span class="pixel" style="color:var(--gold)">お気に入り</span></div>` +
-        (ids.length ? ids.map(id => { const p = probOf(id); return `<div class="favrow"><button type="button" data-write="${esc(id)}"><span class="ch-title">${esc(p.title)}</span><span class="ch-sub">${esc(p.kamoku)}</span></button><button type="button" class="favdel" data-favdel="${esc(id)}" aria-label="${esc(p.title)}をお気に入りから外す">✕</button></div>`; }).join("")
-          : `<p class="note" style="margin:0">論文の問題の画面で「☆ お気に入りに入れる」を押すと、ここに並びます。</p>`);
+        (favs.length ? favs.map(row).join("") : `<p class="note" style="margin:0">よく使う入口や論文の問題を、ここに並べられます。</p>`) +
+        `<details class="favpick"><summary>入口をお気に入りにする</summary><div class="favlist">${picks.map(e => `<button type="button" class="favtog" data-favtog="${esc(e[0])}" aria-pressed="${isFav(e[0])}">${isFav(e[0]) ? "★" : "☆"} ${esc(e[1])}</button>`).join("")}</div><p class="note" style="margin:0">論文の問題は、問題の画面の「☆」で入れます。</p></details>`;
       today.after(sec);
       sec.querySelectorAll("[data-write]").forEach(b => b.onclick = () => startWrite(b.dataset.write));
+      sec.querySelectorAll("[data-favgo]").forEach(b => b.onclick = () => { const t = document.querySelector(entOf(b.dataset.favgo)[2]); if (t) t.click(); });
       sec.querySelectorAll("[data-favdel]").forEach(b => b.onclick = () => { setFav(b.dataset.favdel, false); showOffice(); });
+      sec.querySelectorAll("[data-favtog]").forEach(b => b.onclick = () => { const k = b.dataset.favtog; setFav(k, !isFav(k)); showOffice(); });
     } catch (e) { console.warn("fav home", e); }
     return r;
   };
