@@ -10,6 +10,6 @@
     "verify-cites": "node tools/verify-cites.mjs index.html"
   },
   "devDependencies": {
-    "playwright": "1.65.1"
+    "playwright": "1.66.1"
   }
 }
